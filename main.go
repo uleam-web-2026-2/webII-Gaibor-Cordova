@@ -9,26 +9,30 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
+	"github.com/uleam-web-2026-2/webII-Gaibor-Alcivar/internal/config"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Alcivar/internal/pedidos"
-) 
+)
 
 func main() {
 	reset := flag.Bool("reset", false, "borra las tablas y arranca con la base vacía")
 	flag.Parse()
 
 	
-	dsn := "host=localhost port=5432 user=postgres password=pasarelsemestre2 dbname=cafeteria"
-	db, err := gorm.Open(postgres.Open(dsn))
+	cfg, err := config.Cargar()
 	if err != nil {
-		log.Fatal(err)
+		log.Fatal("configuración: ", err)
+	}
+
+	
+	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{})
+	if err != nil {
+		log.Fatal("no se pudo conectar: ", err)
 	}
 
 	if *reset {
-		
 		db.Migrator().DropTable(&pedidos.Pedido{}, &pedidos.Mesa{})
 	}
 
-	// AutoMigrate
 	err = db.Debug().AutoMigrate(&pedidos.Mesa{}, &pedidos.Pedido{})
 	if err != nil {
 		log.Fatal(err)
@@ -36,10 +40,11 @@ func main() {
 
 	pedidos.Sembrar(db)
 
+	
 	r := chi.NewRouter()
-
 	(&pedidos.Manejador{DB: db}).Rutas(r)
 
-	log.Println("Servidor corriendo en puerto 8080...")
-	log.Fatal(http.ListenAndServe(":8080", r))
+	
+	log.Println("escuchando en el puerto", cfg.Puerto)
+	log.Fatal(http.ListenAndServe(":"+cfg.Puerto, r))
 }
