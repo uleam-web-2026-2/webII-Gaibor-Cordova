@@ -1,47 +1,35 @@
 package config
 
 import (
-	"fmt"
+	"errors"
 	"os"
-	"strconv"
-	"time"
 
 	"github.com/joho/godotenv"
 )
 
+// Config almacena las variables de entorno
 type Config struct {
-	DatabaseURL  string
-	Puerto       string
-	TiempoEspera time.Duration
+	DatabaseURL string
+	Puerto      string
 }
 
-func Cargar() (Config, error) {
-
+// Cargar lee el archivo .env y devuelve la configuración
+func Cargar() (*Config, error) {
+	// Intenta cargar el archivo .env (si existe en modo local)
 	_ = godotenv.Load()
 
-	var c Config
-
-	c.DatabaseURL = os.Getenv("DATABASE_URL")
-	if c.DatabaseURL == "" {
-		return c, fmt.Errorf("falta DATABASE_URL " +
-			"(copie .env.example a .env y complete la contraseña)")
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		return nil, errors.New("DATABASE_URL no está definida en el archivo .env")
 	}
 
-	c.Puerto = os.Getenv("PUERTO")
-	if c.Puerto == "" {
-		c.Puerto = "8080"
+	puerto := os.Getenv("PUERTO")
+	if puerto == "" {
+		puerto = "3000" // Puerto por defecto si no se especifica
 	}
 
-	segundos := os.Getenv("TIEMPO_ESPERA_SEGUNDOS")
-	if segundos == "" {
-		segundos = "5"
-	}
-	n, err := strconv.Atoi(segundos)
-	if err != nil || n <= 0 {
-		return c, fmt.Errorf("TIEMPO_ESPERA_SEGUNDOS debe ser un entero "+
-			"mayor que cero, llegó %q", segundos)
-	}
-	c.TiempoEspera = time.Duration(n) * time.Second
-
-	return c, nil
+	return &Config{
+		DatabaseURL: dbURL,
+		Puerto:      puerto,
+	}, nil
 }

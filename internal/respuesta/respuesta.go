@@ -5,21 +5,16 @@ import (
 	"net/http"
 )
 
-func Error(w http.ResponseWriter, status int, codigo, mensaje string) {
+// JSON envía una respuesta exitosa en formato JSON
+func JSON(w http.ResponseWriter, statusCode int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"ok":      false,
-		"codigo":  codigo,
-		"mensaje": mensaje,
-	})
+	w.WriteHeader(statusCode)
+	if data != nil {
+		json.NewEncoder(w).Encode(data)
+	}
 }
 
-func Exito(w http.ResponseWriter, status int, datos interface{}) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"ok":    true,
-		"datos": datos,
-	})
+// Error envía un mensaje de error estructurado en formato JSON
+func Error(w http.ResponseWriter, statusCode int, mensaje string) {
+	JSON(w, statusCode, map[string]string{"error": mensaje})
 }

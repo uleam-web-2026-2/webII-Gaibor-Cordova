@@ -1,4 +1,4 @@
-module github.com/uleam-web-2026-2/webII-Gaibor-Alcivar
+module github.com/uleam-web-2026-2/webII-Gaibor-Cordova
 
 go 1.27.1
 
