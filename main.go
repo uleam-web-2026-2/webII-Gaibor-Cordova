@@ -10,7 +10,6 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/config"
-	// Fíjate en esta línea 13: ya dice alquileres en lugar de pedidos
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres" 
 )
 
@@ -29,17 +28,21 @@ func main() {
 	}
 
 	if *reset {
+		// IMPORTANTE: Agregamos Evento al borrado
 		db.Migrator().DropTable(
 			&alquileres.Detalle{},
 			&alquileres.Alquiler{},
 			&alquileres.Unidad{},
 			&alquileres.Equipo{},
+			&alquileres.Evento{}, // NUEVA ENTIDAD
 			&alquileres.Usuario{},
 		)
 	}
 
+	// IMPORTANTE: Agregamos Evento a la migración para que cree la tabla
 	err = db.Debug().AutoMigrate(
 		&alquileres.Usuario{},
+		&alquileres.Evento{}, // NUEVA ENTIDAD
 		&alquileres.Equipo{},
 		&alquileres.Unidad{},
 		&alquileres.Alquiler{},
