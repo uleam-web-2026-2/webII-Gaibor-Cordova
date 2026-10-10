@@ -1,7 +1,4 @@
-# [Nombre del producto]
-
-> Reemplacen todo lo que está entre corchetes en su primer commit.
-> Este README es la puerta de entrada del repositorio: en la semana 1 otra pareja debe poder levantar el servidor siguiendo solo lo que dice aquí, y desde la semana 4 es la base de la integración continua.
+# EquipRent
 
 **Hilo Servidor · ULEAM · Período 2026-2**
 Aplicaciones Web II (TDI-610) · Aplicación para el Servidor Web (IS-503)
@@ -10,18 +7,17 @@ Aplicaciones Web II (TDI-610) · Aplicación para el Servidor Web (IS-503)
 
 | Integrante | Usuario de GitHub | Paralelo |
 | --- | --- | --- |
-| [Apellidos Nombres] | [usuario] | [Servidor Web A / Web II A / Web II B] |
-| [Apellidos Nombres] | [usuario] | [Servidor Web A / Web II A / Web II B] |
+| Cordova Pincay Henry German | @HenryC1410 | Web II B |
+| Gaibor Alcivar Amaro Jair | @JairGaibor | Web II B |
 
 ## El producto
 
-[Una o dos líneas: qué negocio es y qué vende. Se completa cuando la ficha del negocio pase la compuerta de la semana 3. Mientras tanto, el dominio de trabajo es la mesa de ayuda.]
+EquipRent es un sistema SaaS con enfoque B2B diseñado para digitalizar y optimizar la cadena de suministro de empresas dedicadas al alquiler de logística para eventos[cite: 2]. La plataforma coordina el inventario físico de alta rotación con calendarios de disponibilidad para mitigar riesgos de sobreventa y pérdida de activos[cite: 2].
 
 ## Cómo levantar el servidor
 
 ```bash
 go run .
-```
 
 El servidor responde en `http://localhost:8080`.
 

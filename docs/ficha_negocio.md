@@ -1,56 +1,77 @@
 # Ficha del negocio
 
-> Máximo 4 páginas. Se entrega en este archivo, antes de la sesión A de la semana 3.
+> Máximo 4 páginas. Se instruye entregar en este archivo.
 > No se califica: es el insumo de la compuerta de validación. Corregida y ampliada, se entrega como Hito 1 (5 %) en la semana 5.
 
 ## 1. Negocio de referencia
 
-**Producto:** Sistema de gestión de pedidos en sala para cafetería.
+**Producto:** Sistema de Gestión de Alquiler para Eventos (EquipRent).
 
-Vende café y repostería a estudiantes y oficinistas. Los métodos de cobro son pagos digitales y transferencias. El fundador declara haber facturado $10M en 2021 (Blank Street Coffee).
+Un modelo SaaS con enfoque B2B diseñado para digitalizar y optimizar la cadena de suministro de empresas dedicadas al alquiler de logística para eventos[cite: 2]. Resuelve la necesidad de coordinar inventario físico de alta rotación con un calendario estricto de disponibilidad[cite: 2].
 
-**Enlace al caso:** https://www.starterstory.com/ideas/coffee-shop
+**Enlace al caso:** [Reemplazar con un enlace de caso de negocio similar si se requiere]
 
 ## 2. Contraste obligatorio
 
-**Caso comparable:** Cafeterías tradicionales de campus.
+**Caso comparable:** Empresas tradicionales de alquiler de equipos y mobiliario para eventos.
 
-**Hipótesis del fracaso o estancamiento:** El cuello de botella en la toma manual de comandas por mesa limita las ventas en horas pico.
+**Hipótesis del fracaso o estancamiento:** La gestión del inventario mediante contadores globales (atributos cuantitativos simples) en lugar de instancias físicas provoca cuellos de botella por concurrencia, sobreventa (overbooking) y la pérdida de activos debido a la falta de trazabilidad[cite: 2, 3].
 
 ## 3. Adaptación al Ecuador
 
-1. **Alta dependencia de transferencias o billeteras como De Una:** Requiere un paso de validación visual del pago antes de comenzar a preparar el pedido.
-2. **Obligación de facturación electrónica SRI/RIMPE:** Obliga a emitir notas de venta o facturas válidas en el sistema.
-3. **Consumo grupal en recesos universitarios:** Requiere agrupar los pedidos lógicamente por mesas físicas.
+1. **Alta informalidad en el retorno de equipos:** Requiere un control estricto de garantías, ya que las mermas o daños son comunes al finalizar los eventos.
+2. **Requerimientos de facturación del SRI:** Obliga a que los valores económicos queden congelados al momento de la transacción para mantener coherencia en la facturación.
+3. **Pérdida y confusión de activos físicos:** Exige identificar cada elemento del inventario de forma única e independiente para evitar extravíos en bodegas de terceros.
 
 **Cambio en el modelo (por la restricción 3):**
-Se implementó la entidad `Mesa` como eje central del consumo en sala, donde una mesa agrupa múltiples `Pedidos` para facilitar la logística del mesero y mantener el orden del flujo de clientes grupales.
+El sistema se basa en el patrón de diseño "Type-Object"[cite: 3]. Instancia cada activo como un registro independiente (`Unidad`) separándolo de los metadatos comerciales (`Equipo`), garantizando la trazabilidad absoluta y permitiendo aislar activos dañados de futuras reservas[cite: 3]. Se integra además la gestión de la naturaleza de la actividad a través de la entidad `Evento`.
 
 ## 4. Modelo preliminar
 
 **Entidades y Atributos:**
 
-*   **Mesa:**
-    *   numero: entero
-
-*   **Pedido:**
-    *   descripcion: texto
-    *   estado: texto (pendiente, preparando, entregado)
-    *   mesa_id: referencia a Mesa
+*   **Usuario:**
+    *   rol: texto (administrativo, operaciones)
+*   **Evento:**
+    *   tipo_evento: texto (ej. corporativo, boda, concierto)
+    *   descripcion_informacion: texto
+    *   ubicacion: texto
+*   **Equipo (Metadatos):**
+    *   nomenclatura: texto
+    *   tarifa_base: decimal
+    *   politicas_deposito: texto
+*   **Unidad (Instancia Física):**
+    *   identificador_unico: texto
+    *   estado: texto (libre, en_uso, dañado)
+    *   equipo_id: referencia a Equipo
+*   **Alquiler (Cabecera Transaccional):**
+    *   evento_id: referencia a Evento
+    *   cliente: texto
+    *   fecha_inicio: fecha
+    *   fecha_fin: fecha
+    *   estado: texto (planificacion, ejecucion, auditoria, retencion)
+*   **Detalle:**
+    *   alquiler_id: referencia a Alquiler
+    *   unidad_id: referencia a Unidad
+    *   valor_congelado: decimal
 
 **Relaciones:**
-Mesa 1—N Pedido (Una mesa agrupa varios pedidos; cada pedido pertenece a una sola mesa).
+*   Evento 1—N Alquiler (Un evento específico puede requerir múltiples contratos de alquiler o adiciones, mientras que un alquiler atiende a un solo evento).
+*   Equipo 1—N Unidad (Un modelo/equipo tiene múltiples unidades físicas)[cite: 2].
+*   Alquiler 1—N Detalle (Un contrato agrupa múltiples unidades comprometidas)[cite: 2].
+*   Unidad 1—N Detalle (Una unidad puede participar en múltiples detalles de diferentes alquileres a lo largo del tiempo)[cite: 2, 3].
 
-**Máquina de Estados (para Pedido):**
-*   **pendiente** (estado inicial)
-*   **preparando** (El barista cambia a este estado cuando el pago es validado y es su turno en barra).
-*   **entregado** (El mesero cambia a este estado cuando el café es servido en la mesa).
+**Máquina de Estados (para Alquiler):**
+*   **planificacion_y_reserva** (estado inicial, se evalúa disponibilidad cruzando fechas e inventario)[cite: 2].
+*   **ejecucion_y_despacho** (al iniciar el alquiler, las unidades físicas asociadas cambian de "libres" a "en uso")[cite: 2].
+*   **retorno_y_auditoria** (conciliación final: si hay daños el flujo se bifurca hacia retención de garantías, si todo está óptimo, se cierra)[cite: 2].
 
-**Transición prohibida:** De `entregado` no se puede volver a `pendiente`. Si hay un reclamo o error en el pedido, se debe abrir un pedido nuevo en esa mesa para que el tiempo de preparación y el inventario no queden falseados.
+**Transición prohibida:** 
+De la fase de `retorno_y_auditoria` (o cierre definitivo) no se puede regresar a `ejecucion_y_despacho`[cite: 2]. Un activo marcado como dañado/merma no puede estar disponible para reservas sin antes pasar por una conciliación.
 
 **Roles y Permisos:**
-*   **Mesero:** Puede crear nuevas comandas por mesa (`POST /pedidos`) y ver el mapa de la sala (`GET /mesas`).
-*   **Barista:** Puede ver la bandeja general de pedidos (`GET /pedidos`) y cambiar el estado de los pedidos mientras los prepara (`PUT /pedidos/{id}`).
+*   **Administrativo (Gestión de catálogo):** Gestiona la entidad Equipo, modificando tarifas y atributos estáticos[cite: 2]. Puede gestionar los tipos de Eventos.
+*   **Operaciones de bodega (Despacho/Recepción):** Gestiona los cambios de estado en la fase de Ejecución (salida) y Auditoría (retorno y conciliación)[cite: 2].
 
 Contrato estructural mínimo — verifiquen antes de entregar:
 
@@ -60,4 +81,4 @@ Contrato estructural mínimo — verifiquen antes de entregar:
 
 ## 5. Declaración de IA
 
-Se utilizó Gemini para la extracción y formateo de los datos del negocio, adaptando el contenido desde la presentación en PowerPoint hacia la estructura requerida en Markdown para la Ficha del Negocio.
+Se utilizó Gemini para extraer, estructurar y formatear los requisitos de la "Ficha de Negocio" (EquipRent) proporcionada en formato PDF, añadiendo la entidad Evento según los requerimientos operativos, y mapeando el dominio a la estructura Markdown requerida para el entregable.
