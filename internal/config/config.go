@@ -11,6 +11,7 @@ import (
 type Config struct {
 	DatabaseURL string
 	Puerto      string
+	ClaveFirma  string // NUEVO CAMPO AGREGADO
 }
 
 // Cargar lee el archivo .env y devuelve la configuración
@@ -28,8 +29,15 @@ func Cargar() (*Config, error) {
 		puerto = "3000" // Puerto por defecto si no se especifica
 	}
 
+	// LEEMOS LA CLAVE DEL TOKEN
+	claveFirma := os.Getenv("CLAVE_FIRMA")
+	if claveFirma == "" {
+		return nil, errors.New("CLAVE_FIRMA no está definida en el archivo .env")
+	}
+
 	return &Config{
 		DatabaseURL: dbURL,
 		Puerto:      puerto,
+		ClaveFirma:  claveFirma, // LO GUARDAMOS EN LA CONFIGURACIÓN
 	}, nil
 }

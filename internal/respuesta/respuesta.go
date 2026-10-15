@@ -5,7 +5,7 @@ import (
 	"net/http"
 )
 
-// JSON envía una respuesta exitosa en formato JSON
+// JSON envía una respuesta exitosa en formato JSON con la cabecera correcta
 func JSON(w http.ResponseWriter, statusCode int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
@@ -14,7 +14,7 @@ func JSON(w http.ResponseWriter, statusCode int, data interface{}) {
 	}
 }
 
-// Error envía un mensaje de error estructurado en formato JSON
+// Error envía un mensaje de error estructurado en formato JSON (ideal para el frontend)
 func Error(w http.ResponseWriter, statusCode int, mensaje string) {
 	JSON(w, statusCode, map[string]string{"error": mensaje})
 }

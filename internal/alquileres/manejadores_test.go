@@ -1,4 +1,4 @@
-package alquileres // el MISMO paquete que manejadores.go
+package alquileres
 
 import (
 	"net/http"
@@ -7,35 +7,59 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
 )
 
-// enrutador arma el servidor de prueba SIN base de datos (DB: nil).
-func enrutador() http.Handler {
+// Usamos el rol operario porque es el que tiene más permisos en tu matriz
+const rolDePrueba = sesion.RolOperario
+
+var tokensDePrueba = sesion.NuevosTokens("secreto-solo-de-las-pruebas")
+
+// enrutadorCon arma el servidor de prueba simulando una sesión iniciada
+func enrutadorCon(rol string) http.Handler {
 	r := chi.NewRouter()
-	(&Handler{DB: nil}).Rutas(r)
-	return r
+	(&Handler{DB: nil}).Rutas(r, tokensDePrueba)
+	if rol == "" {
+		return r
+	}
+	token, err := tokensDePrueba.Emitir(
+		sesion.Usuario{ID: 1, Nombre: "prueba", Rol: rol})
+	if err != nil {
+		panic(err)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, p *http.Request) {
+		p.Header.Set("Authorization", "Bearer "+token)
+		r.ServeHTTP(w, p)
+	})
+}
+
+// Actualizamos enrutador() para que las pruebas viejas no se rompan
+func enrutador() http.Handler {
+	return enrutadorCon(rolDePrueba)
 }
 
 func TestCrearAlquiler(t *testing.T) {
 	casos := []struct {
-		nombre string // lo que imprime go test -v
-		cuerpo string // el JSON que se envía
-		codigo int    // el código que SU manejador devuelve
+		nombre string
+		cuerpo string
+		codigo int
 	}{
 		{
 			nombre: "JSON roto responde 400",
-			cuerpo: `{"usuario_id": 1, "total": }`, // JSON mal formado
+			cuerpo: `{"usuario_id": 3, "evento_id": 1, "total": }`,
 			codigo: http.StatusBadRequest,
 		},
-		// Puedes agregar más casos aquí si añades validaciones manuales a tu handler
-		// antes de la inserción en la base de datos.
+		{
+			nombre: "JSON completamente vacío responde 400",
+			cuerpo: ``,
+			codigo: http.StatusBadRequest,
+		},
 	}
 
 	for _, caso := range casos {
 		t.Run(caso.nombre, func(t *testing.T) {
 			peticion := httptest.NewRequest(http.MethodPost, "/alquileres", strings.NewReader(caso.cuerpo))
 			grabadora := httptest.NewRecorder()
-
 			enrutador().ServeHTTP(grabadora, peticion)
 
 			if grabadora.Code != caso.codigo {
@@ -46,12 +70,9 @@ func TestCrearAlquiler(t *testing.T) {
 	}
 }
 
-// El id de la ruta se valida con strconv.Atoi antes de buscar en la BD.
 func TestActualizarEstadoConIDQueNoEsNumeroResponde400(t *testing.T) {
-	// Intentamos hacer PATCH a /alquileres/abc/estado enviando un JSON válido
-	peticion := httptest.NewRequest(http.MethodPatch, "/alquileres/abc/estado", strings.NewReader(`{"estado": "En Curso"}`))
+	peticion := httptest.NewRequest(http.MethodPatch, "/alquileres/abc/estado", strings.NewReader(`{"estado": "Reservado"}`))
 	grabadora := httptest.NewRecorder()
-
 	enrutador().ServeHTTP(grabadora, peticion)
 
 	if grabadora.Code != http.StatusBadRequest {
@@ -60,10 +81,8 @@ func TestActualizarEstadoConIDQueNoEsNumeroResponde400(t *testing.T) {
 }
 
 func TestActualizarEstadoConJSONRotoResponde400(t *testing.T) {
-	// ID válido (1) pero enviamos un JSON mal formado en el PATCH
 	peticion := httptest.NewRequest(http.MethodPatch, "/alquileres/1/estado", strings.NewReader(`{"estado": `))
 	grabadora := httptest.NewRecorder()
-
 	enrutador().ServeHTTP(grabadora, peticion)
 
 	if grabadora.Code != http.StatusBadRequest {

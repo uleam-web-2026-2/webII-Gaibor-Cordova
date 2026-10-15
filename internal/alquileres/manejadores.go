@@ -3,11 +3,13 @@ package alquileres
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"gorm.io/gorm"
+
+	// Ajusta "webII-Gaibor-Cordova" si el nombre de tu módulo en go.mod es distinto
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
 )
 
 type Handler struct {
@@ -17,7 +19,7 @@ type Handler struct {
 func (h *Handler) ListarAlquileres(w http.ResponseWriter, r *http.Request) {
 	var alquileres []Alquiler
 
-	// AQUÍ ESTÁ LA SOLUCIÓN: Usamos Preload("Evento") para que GORM traiga los datos anidados
+	// Usamos Preload("Evento") para que GORM traiga los datos anidados
 	if err := h.DB.Preload("Evento").Preload("Detalles").Find(&alquileres).Error; err != nil {
 		http.Error(w, "Error al obtener los alquileres", http.StatusInternalServerError)
 		return
@@ -47,42 +49,16 @@ func (h *Handler) CrearAlquiler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(req)
 }
 
-func (h *Handler) ActualizarEstado(w http.ResponseWriter, r *http.Request) {
-	idParam := chi.URLParam(r, "id")
-	id, err := strconv.Atoi(idParam)
-	if err != nil {
-		http.Error(w, "ID inválido", http.StatusBadRequest)
-		return
-	}
+// NOTA: La función ActualizarEstado fue borrada de aquí.
+// Ahora usamos CambiarEstado que debe estar en el nuevo archivo estado.go.
 
-	var payload struct {
-		Estado string `json:"estado"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		http.Error(w, "JSON inválido", http.StatusBadRequest)
-		return
-	}
+func (h *Handler) Rutas(r chi.Router, tokens *sesion.Tokens) {
+	// Nivel 2: Con sesión (cualquier usuario que haya iniciado sesión)
+	conSesion := r.With(tokens.Autenticar)
+	conSesion.Get("/alquileres", h.ListarAlquileres)
+	conSesion.Post("/alquileres", h.CrearAlquiler)
 
-	var alquiler Alquiler
-	if err := h.DB.First(&alquiler, id).Error; err != nil {
-		http.Error(w, "Alquiler no encontrado", http.StatusNotFound)
-		return
-	}
-
-	if alquiler.Estado == "Finalizado" && payload.Estado == "En Curso" {
-		http.Error(w, "Transición prohibida", http.StatusConflict)
-		return
-	}
-
-	alquiler.Estado = payload.Estado
-	h.DB.Save(&alquiler)
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(alquiler)
-}
-
-func (h *Handler) Rutas(r chi.Router) {
-	r.Get("/alquileres", h.ListarAlquileres)
-	r.Post("/alquileres", h.CrearAlquiler)
-	r.Patch("/alquileres/{id}/estado", h.ActualizarEstado)
+	// Nivel 3: Solo Operario (solo el operario puede cambiar los estados del alquiler)
+	soloOperario := conSesion.With(sesion.SoloRol(sesion.RolOperario))
+	soloOperario.Patch("/alquileres/{id}/estado", h.CambiarEstado)
 }

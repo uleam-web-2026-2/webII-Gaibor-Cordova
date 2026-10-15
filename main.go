@@ -9,8 +9,9 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/config"
-	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres" 
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion" // Importamos la sesión
 )
 
 func main() {
@@ -28,25 +29,25 @@ func main() {
 	}
 
 	if *reset {
-		// IMPORTANTE: Agregamos Evento al borrado
 		db.Migrator().DropTable(
 			&alquileres.Detalle{},
 			&alquileres.Alquiler{},
 			&alquileres.Unidad{},
 			&alquileres.Equipo{},
-			&alquileres.Evento{}, // NUEVA ENTIDAD
+			&alquileres.Evento{},
 			&alquileres.Usuario{},
+			&sesion.Usuario{}, // Borra también la tabla de cuentas
 		)
 	}
 
-	// IMPORTANTE: Agregamos Evento a la migración para que cree la tabla
 	err = db.Debug().AutoMigrate(
 		&alquileres.Usuario{},
-		&alquileres.Evento{}, // NUEVA ENTIDAD
+		&alquileres.Evento{},
 		&alquileres.Equipo{},
 		&alquileres.Unidad{},
 		&alquileres.Alquiler{},
 		&alquileres.Detalle{},
+		&sesion.Usuario{}, // Crea la tabla de cuentas para el login
 	)
 	if err != nil {
 		log.Fatal(err)
@@ -54,8 +55,22 @@ func main() {
 
 	alquileres.SembrarDatos(db)
 
+	// Siembra los usuarios de ejemplo (ana y luis)
+	if err := sesion.Sembrar(db); err != nil {
+		log.Fatal("no se pudieron sembrar los usuarios: ", err)
+	}
+
 	r := chi.NewRouter()
-	(&alquileres.Handler{DB: db}).Rutas(r)
+
+	// Configura los tokens usando la variable de entorno CLAVE_FIRMA
+	tokens := sesion.NuevosTokens(cfg.ClaveFirma)
+	login := &sesion.Manejador{DB: db, Tokens: tokens}
+
+	// Puerta pública para conseguir el token
+	r.Post("/login", login.Login)
+
+	// Le pasamos los tokens al manejador de alquileres
+	(&alquileres.Handler{DB: db}).Rutas(r, tokens)
 
 	log.Println("escuchando en el puerto", cfg.Puerto)
 	log.Fatal(http.ListenAndServe(":"+cfg.Puerto, r))
