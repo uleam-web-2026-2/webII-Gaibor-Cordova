@@ -11,6 +11,7 @@ type Usuario struct {
 	gorm.Model
 	Nombre string `gorm:"size:100;not null" json:"nombre"`
 	Email  string `gorm:"unique;not null" json:"email"`
+	Password string `gorm:"not null" json:"-"`
 	Rol    string `gorm:"type:varchar(20);not null" json:"rol"` 
 }
 

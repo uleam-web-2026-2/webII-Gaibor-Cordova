@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func SembrarDatos(db *gorm.DB) {
@@ -14,11 +15,14 @@ func SembrarDatos(db *gorm.DB) {
 		return
 	}
 
-	// 1. Usuarios
+	hashAdmin, _ := bcrypt.GenerateFromPassword([]byte("admin-2026"), bcrypt.DefaultCost)
+	hashOperario, _ := bcrypt.GenerateFromPassword([]byte("operario-2026"), bcrypt.DefaultCost)
+	hashCliente, _ := bcrypt.GenerateFromPassword([]byte("cliente-2026"), bcrypt.DefaultCost)
+
 	usuarios := []Usuario{
-		{Nombre: "Admin Sistema", Email: "admin@equiprent.com", Rol: "Admin"},
-		{Nombre: "Juan Operario", Email: "bodega@equiprent.com", Rol: "Operario"},
-		{Nombre: "Productora Manabí", Email: "contacto@productoramanabi.com", Rol: "Cliente"},
+		{Nombre: "Admin Sistema", Email: "admin@equiprent.com", Password: string(hashAdmin), Rol: "Admin"},
+		{Nombre: "Juan Operario", Email: "bodega@equiprent.com", Password: string(hashOperario), Rol: "Operario"},
+		{Nombre: "Productora Manabí", Email: "contacto@productoramanabi.com", Password: string(hashCliente), Rol: "Cliente"},
 	}
 	db.Create(&usuarios)
 
