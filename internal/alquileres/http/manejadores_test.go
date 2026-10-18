@@ -1,4 +1,4 @@
-package alquileres
+package http
 
 import (
 	"net/http"
@@ -10,20 +10,24 @@ import (
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
 )
 
-// Usamos el rol operario porque es el que tiene más permisos en tu matriz
+// Usamos el rol operario porque es el que tiene permisos para cambiar estados en EquipRent
 const rolDePrueba = sesion.RolOperario
 
 var tokensDePrueba = sesion.NuevosTokens("secreto-solo-de-las-pruebas")
 
-// enrutadorCon arma el servidor de prueba simulando una sesión iniciada
+// enrutadorCon arma el servidor de prueba simulando una sesión iniciada con nuestra arquitectura de capas
 func enrutadorCon(rol string) http.Handler {
 	r := chi.NewRouter()
-	(&Handler{DB: nil}).Rutas(r, tokensDePrueba)
+	
+	// Inicializamos el manejador usando el nuevo constructor de capas
+	manejador := NuevoManejador(nil, nil)
+	manejador.Rutas(r, tokensDePrueba)
+
 	if rol == "" {
 		return r
 	}
 	token, err := tokensDePrueba.Emitir(
-		sesion.Usuario{ID: 1, Nombre: "prueba", Rol: rol})
+		sesion.Usuario{ID: 1, Nombre: "Juan Operario", Rol: rol})
 	if err != nil {
 		panic(err)
 	}
@@ -33,7 +37,7 @@ func enrutadorCon(rol string) http.Handler {
 	})
 }
 
-// Actualizamos enrutador() para que las pruebas viejas no se rompan
+// enrutador por defecto usa el rol con permisos (Operario)
 func enrutador() http.Handler {
 	return enrutadorCon(rolDePrueba)
 }
@@ -87,5 +91,17 @@ func TestActualizarEstadoConJSONRotoResponde400(t *testing.T) {
 
 	if grabadora.Code != http.StatusBadRequest {
 		t.Fatalf("se esperaba 400 y llegó %d", grabadora.Code)
+	}
+}
+
+func TestCambiarEstadoConRolClienteResponde403(t *testing.T) {
+	peticion := httptest.NewRequest(http.MethodPatch, "/alquileres/1/estado", strings.NewReader(`{"estado": "En Curso"}`))
+	grabadora := httptest.NewRecorder()
+	
+	// Simulamos petición con rol "Cliente" (no autorizado para despachar/cambiar estado)
+	enrutadorCon("Cliente").ServeHTTP(grabadora, peticion)
+
+	if grabadora.Code != http.StatusForbidden {
+		t.Fatalf("se esperaba 403 Forbidden para rol Cliente y llegó %d", grabadora.Code)
 	}
 }

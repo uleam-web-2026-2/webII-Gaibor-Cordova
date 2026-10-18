@@ -1,4 +1,4 @@
-package alquileres
+package http
 
 import (
 	"net/http"

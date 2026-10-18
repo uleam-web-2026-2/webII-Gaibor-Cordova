@@ -10,8 +10,11 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres"
+	alquileresHTTP "github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/http"
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/repositorio"
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/services"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/config"
-	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion" // Importamos la sesión
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
 )
 
 func main() {
@@ -55,7 +58,7 @@ func main() {
 
 	alquileres.SembrarDatos(db)
 
-	// Siembra los usuarios de ejemplo (ana y luis)
+	// Siembra los usuarios de ejemplo para el login
 	if err := sesion.Sembrar(db); err != nil {
 		log.Fatal("no se pudieron sembrar los usuarios: ", err)
 	}
@@ -69,8 +72,13 @@ func main() {
 	// Puerta pública para conseguir el token
 	r.Post("/login", login.Login)
 
-	// Le pasamos los tokens al manejador de alquileres
-	(&alquileres.Handler{DB: db}).Rutas(r, tokens)
+	// Inicializamos las 3 capas de la entidad principal (alquileres)
+	repoAlquileres := repositorio.NuevoRepositorio(db)
+	servicioAlquileres := services.NuevoServicio(repoAlquileres)
+	manejadorAlquileres := alquileresHTTP.NuevoManejador(repoAlquileres, servicioAlquileres)
+
+	// Registramos las rutas pasándole los tokens al manejador HTTP
+	manejadorAlquileres.Rutas(r, tokens)
 
 	log.Println("escuchando en el puerto", cfg.Puerto)
 	log.Fatal(http.ListenAndServe(":"+cfg.Puerto, r))
