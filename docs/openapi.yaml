@@ -1,82 +1,22 @@
 openapi: 3.1.0
 info:
-  title: EquipRent
+  title: EquipRent API
   version: 1.0.0
+  description: API para la gestión de alquiler de equipos y logística para eventos.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
 servers:
   - url: http://localhost:8080
+    description: Servidor local de desarrollo
+
 paths:
-  # Ejemplo con la mesa de ayuda. Cambien «tickets» y «Ticket» por su entidad principal.
-  /alquileres:
-    get:
-      operationId: listarAlquileres
-      summary: Lista los alquileres
-      responses:
-        "200":
-          description: Los alquileres (puede ser una lista vacía)
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Alquiler" }
-        "400": { $ref: "#/components/responses/Error400" }
-    post:
-      operationId: crearAlquiler
-      summary: Crea un alquiler
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AlquilerNuevo" }
-      responses:
-        "201":
-          description: El alquiler creado
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Alquiler" }
-        "400": { $ref: "#/components/responses/Error400" }
-        "422": { $ref: "#/components/responses/Error422" }
-  /alquileres/{id}:
-    parameters:
-      - name: id
-        in: path
-        required: true
-        schema: { type: integer, minimum: 1 }
-    get:
-      operationId: verAlquiler
-      summary: Devuelve un alquiler
-      responses:
-        "200":
-          description: El alquiler
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Alquiler" }
-        "400": { $ref: "#/components/responses/Error400" }
-        "404": { $ref: "#/components/responses/Error404" }
-    patch:
-      operationId: cambiarEstadoAlquiler
-      summary: Cambia el estado de un alquiler
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [estado]
-              properties:
-                estado: { $ref: "#/components/schemas/EstadoAlquiler" }
-      responses:
-        "200":
-          description: El alquiler con su estado nuevo
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Alquiler" }
-        "400": { $ref: "#/components/responses/Error400" }
-        "404": { $ref: "#/components/responses/Error404" }
-        "422": { $ref: "#/components/responses/Error422" }
   /login:
     post:
       operationId: iniciarSesion
-      summary: Entrega un token a cambio de usuario y contraseña
+      summary: Entrega un token JWT a cambio de usuario y contraseña
+      security: []
       requestBody:
         required: true
         content:
@@ -85,8 +25,10 @@ paths:
               type: object
               required: [usuario, clave]
               properties:
-                usuario: { type: string }
-                clave: { type: string }
+                usuario:
+                  type: string
+                clave:
+                  type: string
       responses:
         "200":
           description: El token de la sesión
@@ -96,54 +38,185 @@ paths:
                 type: object
                 required: [token]
                 properties:
-                  token: { type: string }
-        "400": { $ref: "#/components/responses/Error400" }
-        "401": { $ref: "#/components/responses/Error401" }
+                  token:
+                    type: string
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+
+  /alquileres:
+    get:
+      operationId: listarAlquileres
+      summary: Lista todos los alquileres registrados
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lista de alquileres con su evento y detalles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alquiler"
+        "401":
+          $ref: "#/components/responses/Error401"
+    post:
+      operationId: crearAlquiler
+      summary: Crea una nueva cotización de alquiler
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlquilerNuevo"
+      responses:
+        "201":
+          description: El alquiler creado en estado Cotizacion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alquiler"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+
+  /alquileres/{id}/estado:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID numérico positivo del alquiler
+        schema:
+          type: integer
+          minimum: 1
+    patch:
+      operationId: cambiarEstadoAlquiler
+      summary: Cambia el estado de un alquiler (exclusivo rol Operario)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado:
+                  $ref: "#/components/schemas/EstadoAlquiler"
+      responses:
+        "200":
+          description: El alquiler con su estado actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alquiler"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "422":
+          $ref: "#/components/responses/Error422"
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     EstadoAlquiler:
       type: string
-      enum: [reservado, en_proceso, finalizado, en_retencion]
+      enum:
+        - Cotizacion
+        - Reservado
+        - En Curso
+        - Finalizado
+        - Cancelado
+
     Alquiler:
       type: object
-      required: [id, cliente, fecha_inicio, fecha_fin, estado]
+      required: [id, usuario_id, evento_id, fecha_inicio, estado, total]
       properties:
-        id: { type: integer, readOnly: true }
-        cliente: { type: string }
-        fecha_inicio: { type: string, format: date-time }
-        fecha_fin: { type: string, format: date-time }
-        estado: { $ref: "#/components/schemas/EstadoAlquiler" }
+        id:
+          type: integer
+          readOnly: true
+        usuario_id:
+          type: integer
+        evento_id:
+          type: integer
+        fecha_inicio:
+          type: string
+          format: date-time
+        fecha_fin:
+          type: string
+          format: date-time
+        estado:
+          $ref: "#/components/schemas/EstadoAlquiler"
+        total:
+          type: number
+          format: double
+
     AlquilerNuevo:
       type: object
-      required: [cliente, fecha_inicio, fecha_fin]
+      required: [usuario_id, evento_id, total]
       properties:
-        cliente: { type: string }
-        fecha_inicio: { type: string, format: date-time }
-        fecha_fin: { type: string, format: date-time }
+        usuario_id:
+          type: integer
+        evento_id:
+          type: integer
+        fecha_fin:
+          type: string
+          format: date-time
+        total:
+          type: number
+          format: double
+
     Error:
       type: object
       required: [error]
       properties:
-        error: { type: string }
+        error:
+          type: string
+
   responses:
     Error400:
-      description: El servidor no entendió la petición
+      description: El servidor no entendió la petición (ID inválido o JSON malformado)
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema:
+            $ref: "#/components/schemas/Error"
     Error401:
-      description: No se sabe quién hace la petición
+      description: No autenticado (token ausente o inválido)
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error403:
+      description: Prohibido (el rol del usuario no tiene permiso para esta ruta)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     Error404:
-      description: No existe el elemento
+      description: No existe el alquiler solicitado
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema:
+            $ref: "#/components/schemas/Error"
     Error422:
-      description: Se entendió, pero un dato rompe una regla del negocio
+      description: Regla de negocio violada (estado inexistente o transición prohibida)
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/Error" }
+          schema:
+            $ref: "#/components/schemas/Error"

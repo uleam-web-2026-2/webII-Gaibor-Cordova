@@ -42,17 +42,18 @@ El sistema se basa en el patrón de diseño "Type-Object"[cite: 3]. Instancia ca
 *   Unidad 1—N Detalle (Una unidad puede participar en múltiples detalles).
 
 **Máquina de Estados (para Alquiler):**
-*   **cotizacion:** Estado inicial al crear el requerimiento.
-*   **reservado:** El cliente confirma y se evalúa disponibilidad.
-*   **despachado:** Al iniciar el alquiler, las unidades físicas salen de bodega.
-*   **retornado:** Conciliación final, los equipos vuelven a la empresa.
+*   **Cotizacion:** Estado inicial al registrar la solicitud de alquiler.
+*   **Reservado:** Se confirma el requerimiento y se comprometen las unidades para la fecha del evento.
+*   **En Curso:** Ejecución y despacho; las unidades físicas salen de bodega hacia el evento.
+*   **Finalizado:** Retorno y conciliación final; los equipos vuelven a bodega y se cierra el contrato.
+*   **Cancelado:** Anulación de una cotización o reserva antes de entrar en curso.
 
 **Transición prohibida:** 
-De `reservado` a `retornado`. Físicamente es imposible que un cliente devuelva equipos que el sistema no ha registrado como "despachados" o entregados previamente.
+De `Cotizacion` (o `Reservado`) directamente a `Finalizado`. No se puede dar por concluido y retornado un alquiler cuyos equipos nunca pasaron por el estado `En Curso` (despacho físico).
 
 **Roles y Permisos:**
-*   **Admin/Operario:** Personal de la empresa. Gestiona los cambios de estado cruciales (`reservado` -> `despachado` -> `retornado`).
-*   **Cliente:** Genera cotizaciones/reservas, pero no tiene autoridad para auto-despacharse ni auto-retornar equipos (403 Forbidden).
+*   **Operario:** Personal de operaciones y bodega. Tiene permiso para ejecutar las transiciones de estado (`PATCH /alquileres/{id}/estado`).
+*   **Cliente:** Puede autenticarse, listar alquileres y crear cotizaciones, pero recibe `403 Forbidden` si intenta cambiar el estado de un alquiler.
 
 Contrato estructural mínimo — verifiquen antes de entregar:
 - [x] Dos entidades relacionadas como mínimo
