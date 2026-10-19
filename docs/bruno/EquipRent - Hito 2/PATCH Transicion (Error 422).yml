@@ -1,0 +1,24 @@
+info:
+  name: PATCH Transicion (Error 422)
+  type: http
+  seq: 6
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/alquileres/1/estado"
+  body:
+    type: json
+    data: |-
+      {
+        "estado": "Finalizado"
+      }
+  auth:
+    type: bearer
+    token: "{{token_operario}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

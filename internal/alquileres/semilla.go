@@ -52,7 +52,7 @@ func SembrarDatos(db *gorm.DB) {
 	alquiler := Alquiler{
 		UsuarioID:   usuarios[2].ID,
 		EventoID:    eventos[0].ID, // Aquí ya toma el ID correcto
-		Estado:      "Reservado",
+		Estado:      "Cotizacion",
 		FechaInicio: time.Now().Add(24 * time.Hour),
 		FechaFin:    time.Now().Add(48 * time.Hour),
 		Total:       45.0,
