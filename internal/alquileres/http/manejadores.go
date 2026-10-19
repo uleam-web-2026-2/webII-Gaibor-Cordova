@@ -28,44 +28,49 @@ func NuevoManejador(repo *repositorio.AlquilerRepo, servicio *services.AlquilerS
 	}
 }
 
+// responderError envía errores en formato JSON {"error": "..."} tal como define openapi.yaml
+func responderError(w http.ResponseWriter, codigo int, mensaje string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(codigo)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": mensaje})
+}
+
 func (h *Handler) ListarAlquileres(w http.ResponseWriter, r *http.Request) {
-	// Llamamos al repositorio en lugar de usar h.DB directamente
 	lista, err := h.repo.ObtenerTodos()
 	if err != nil {
-		http.Error(w, "Error al obtener los alquileres", http.StatusInternalServerError)
+		responderError(w, http.StatusInternalServerError, "Error al obtener los alquileres")
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(lista)
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(lista)
 }
 
 func (h *Handler) CrearAlquiler(w http.ResponseWriter, r *http.Request) {
 	var req alquileres.Alquiler
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Datos inválidos", http.StatusBadRequest)
+		responderError(w, http.StatusBadRequest, "Datos inválidos")
 		return
 	}
 
 	req.Estado = "Cotizacion"
 	req.FechaInicio = time.Now()
 
-	// Llamamos al repositorio en lugar de h.DB.Create
 	if err := h.repo.Crear(&req); err != nil {
-		http.Error(w, "Error al guardar el alquiler", http.StatusInternalServerError)
+		responderError(w, http.StatusInternalServerError, "Error al guardar el alquiler")
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(req)
+	_ = json.NewEncoder(w).Encode(req)
 }
 
 // CambiarEstado atiende la petición HTTP y delega la regla de negocio al Servicio
 func (h *Handler) CambiarEstado(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil || id <= 0 {
-		http.Error(w, "el id debe ser un número entero positivo", http.StatusBadRequest)
+		responderError(w, http.StatusBadRequest, "el id debe ser un número entero positivo")
 		return
 	}
 
@@ -73,7 +78,7 @@ func (h *Handler) CambiarEstado(w http.ResponseWriter, r *http.Request) {
 		Estado string `json:"estado"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&pedido); err != nil {
-		http.Error(w, "el cuerpo no es JSON válido", http.StatusBadRequest)
+		responderError(w, http.StatusBadRequest, "el cuerpo no es JSON válido")
 		return
 	}
 
@@ -83,17 +88,17 @@ func (h *Handler) CambiarEstado(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch err.Error() {
 		case "estado_inexistente", "transicion_invalida":
-			http.Error(w, err.Error(), http.StatusUnprocessableEntity) // 422
+			responderError(w, http.StatusUnprocessableEntity, err.Error()) // 422 JSON
 		case "no_encontrado":
-			http.Error(w, "no existe el alquiler", http.StatusNotFound) // 404
+			responderError(w, http.StatusNotFound, "no existe el alquiler") // 404 JSON
 		default:
-			http.Error(w, "error al procesar el cambio de estado", http.StatusInternalServerError) // 500
+			responderError(w, http.StatusInternalServerError, "error al procesar el cambio de estado") // 500 JSON
 		}
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(actualizado)
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(actualizado)
 }
 
 func (h *Handler) Rutas(r chi.Router, tokens *sesion.Tokens) {

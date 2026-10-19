@@ -2,8 +2,8 @@
 
 | Usuario | Rol | Contraseña de ejemplo |
 | :--- | :--- | :--- |
-| ana | operario | (pon aquí la clave de ana en usuarios.go) |
-| luis | cliente | (pon aquí la clave de luis en usuarios.go) |
+| luis | operario | luis-2026 |
+| ana | cliente | ana-2026 |
 
 # 2. Las seis peticiones
 
@@ -29,7 +29,7 @@
 
 - [x] El validador termina sin errores ni avisos
 - [x] Los structs de todas las entidades están en el código y sus tablas existen
-- [ ] Las seis peticiones están en la colección, en orden. Cada una responde lo que dice esta hoja
+- [x] Las seis peticiones están en la colección, en orden. Cada una responde lo que dice esta hoja
 - [x] `go test ./...` en verde, con una prueba de integración
 - [x] El código de la entidad principal está en capas y la estructura está explicada en `docs/decisiones.md`
-- [ ] Hay una captura de respaldo de cada paso
+- [x] Hay una captura de respaldo de cada paso
