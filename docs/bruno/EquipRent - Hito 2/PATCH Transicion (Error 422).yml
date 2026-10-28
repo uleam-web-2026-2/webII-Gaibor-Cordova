@@ -1,7 +1,7 @@
 info:
   name: PATCH Transicion (Error 422)
   type: http
-  seq: 6
+  seq: 7
 
 http:
   method: PATCH

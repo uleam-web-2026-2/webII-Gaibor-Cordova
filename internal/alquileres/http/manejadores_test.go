@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres"
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/services"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
 )
 
@@ -15,22 +17,38 @@ const rolDePrueba = sesion.RolOperario
 
 var tokensDePrueba = sesion.NuevosTokens("secreto-solo-de-las-pruebas")
 
+// mockRepo es un simulacro falso que implementa la interfaz AlquilerRepository
+// Esto nos permite probar la capa HTTP sin tocar la base de datos
+type mockRepo struct{}
+
+func (m *mockRepo) ObtenerTodos() ([]alquileres.Alquiler, error)      { return nil, nil }
+func (m *mockRepo) Crear(a *alquileres.Alquiler) error                { return nil }
+func (m *mockRepo) ObtenerPorID(id int) (*alquileres.Alquiler, error) { return nil, nil }
+func (m *mockRepo) Guardar(a *alquileres.Alquiler) error              { return nil }
+
 // enrutadorCon arma el servidor de prueba simulando una sesión iniciada con nuestra arquitectura de capas
 func enrutadorCon(rol string) http.Handler {
 	r := chi.NewRouter()
-	
-	// Inicializamos el manejador usando el nuevo constructor de capas
-	manejador := NuevoManejador(nil, nil)
+
+	// 1. Instanciamos el repositorio falso
+	repoPrueba := &mockRepo{}
+	// 2. Instanciamos el servicio pasándole el repositorio falso
+	servicioPrueba := services.NuevoServicio(repoPrueba)
+
+	// 3. Inicializamos el manejador usando el nuevo constructor que SOLO recibe el servicio
+	manejador := NuevoManejador(servicioPrueba)
 	manejador.Rutas(r, tokensDePrueba)
 
 	if rol == "" {
 		return r
 	}
+
 	token, err := tokensDePrueba.Emitir(
 		sesion.Usuario{ID: 1, Nombre: "Juan Operario", Rol: rol})
 	if err != nil {
 		panic(err)
 	}
+
 	return http.HandlerFunc(func(w http.ResponseWriter, p *http.Request) {
 		p.Header.Set("Authorization", "Bearer "+token)
 		r.ServeHTTP(w, p)
@@ -97,7 +115,7 @@ func TestActualizarEstadoConJSONRotoResponde400(t *testing.T) {
 func TestCambiarEstadoConRolClienteResponde403(t *testing.T) {
 	peticion := httptest.NewRequest(http.MethodPatch, "/alquileres/1/estado", strings.NewReader(`{"estado": "En Curso"}`))
 	grabadora := httptest.NewRecorder()
-	
+
 	// Simulamos petición con rol "Cliente" (no autorizado para despachar/cambiar estado)
 	enrutadorCon("Cliente").ServeHTTP(grabadora, peticion)
 
