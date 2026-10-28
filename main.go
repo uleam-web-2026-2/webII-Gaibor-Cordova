@@ -73,9 +73,12 @@ func main() {
 	r.Post("/login", login.Login)
 
 	// Inicializamos las 3 capas de la entidad principal (alquileres)
-	repoAlquileres := repositorio.NuevoRepositorio(db)
+	// 1. Usamos el constructor específico de GORM que devuelve la interfaz
+	repoAlquileres := repositorio.NuevoRepositorioGorm(db)
+	// 2. Pasamos la interfaz al servicio
 	servicioAlquileres := services.NuevoServicio(repoAlquileres)
-	manejadorAlquileres := alquileresHTTP.NuevoManejador(repoAlquileres, servicioAlquileres)
+	// 3. El manejador solo recibe el servicio, ya no el repositorio
+	manejadorAlquileres := alquileresHTTP.NuevoManejador(servicioAlquileres)
 
 	// Registramos las rutas pasándole los tokens al manejador HTTP
 	manejadorAlquileres.Rutas(r, tokens)
