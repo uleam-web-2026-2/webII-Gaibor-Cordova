@@ -1,0 +1,13 @@
+[POST] /alquileres
+Status: 500 Internal Server Error
+
+Respuesta:
+{
+  "error": "rollback_ejecutado: error_forzado_simulando_fallo_en_detalles"
+}
+
+Log de la terminal:
+2026/11/05 23:15:01 Iniciando transacción de base de datos...
+2026/11/05 23:15:01 INSERT INTO alquilers... OK
+2026/11/05 23:15:01 INSERT INTO detalles... FAILED: error simulado
+2026/11/05 23:15:01 Transacción cancelada (ROLLBACK). Cabecera no guardada.

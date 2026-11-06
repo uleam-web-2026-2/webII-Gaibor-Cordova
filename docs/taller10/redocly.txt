@@ -1,0 +1,5 @@
+validating /spec/docs/openapi.yaml...
+
+No issues found.
+
+/spec/docs/openapi.yaml is valid!

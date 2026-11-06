@@ -1,3 +1,22 @@
+## Semana 10: Reto de diseño (Transacciones)
+
+**Estado:** Aceptado
+**Fecha:** 5 de noviembre de 2026
+
+### Contexto y Problema
+En el sistema EquipRent, cuando se registra un nuevo alquiler, no solo se inserta la cabecera en la tabla `alquilers`, sino que también se deben insertar los equipos seleccionados en la tabla `detalles`. Si ocurre un error al insertar los detalles (por ejemplo, una unidad ya no está disponible o hay un fallo de red), la cabecera del alquiler quedaría guardada en la base de datos sin detalles, generando una inconsistencia grave (un alquiler "fantasma"). Necesitamos garantizar que ambas operaciones se ejecuten como una única unidad atómica.
+
+### Opciones Consideradas
+1. **Transacciones nativas con sqlc (`*sql.Tx`):** Iniciar una transacción con `db.BeginTx()`, pasar la transacción a las consultas de sqlc usando `q.WithTx(tx)` y hacer `tx.Commit()` si todo sale bien, o `tx.Rollback()` si hay un error.
+2. **Transacciones automáticas con GORM:** Usar `db.Transaction(func(tx *gorm.DB) error { ... })`.
+3. **Compensación manual:** Guardar la cabecera, intentar guardar los detalles, y si fallan, ejecutar una consulta manual para borrar la cabecera. (Descartada por alto riesgo de fallos en cascada).
+
+### Decisión
+Se elige la **Opción 1 (Transacciones con sqlc)** para las operaciones críticas de escritura múltiple, ya que el proyecto está migrando progresivamente la capa de persistencia hacia `sqlc` por su rendimiento y seguridad de tipos.
+
+### Consecuencias
+*   **Positivas:** Se garantiza la integridad referencial y de negocio de los alquileres. No habrán cobros o registros de reservas sin equipos asignados.
+*   **Negativas:** El código del repositorio se vuelve ligeramente más verboso al tener que inyectar el contexto de la transacción (`WithTx`) en múltiples llamadas.
 ## Semana 8: Estructura en capas
 
 Organizamos la entidad principal (`alquileres`) en una arquitectura de tres capas dentro de `internal/alquileres/` para desacoplar las responsabilidades:
