@@ -43,15 +43,15 @@ type Unidad struct {
 
 // Alquiler es la cabecera transaccional
 type Alquiler struct {
-	gorm.Model
-	UsuarioID   uint      `gorm:"not null" json:"usuario_id"`
-	EventoID    uint      `gorm:"not null" json:"evento_id"` // LLAVE FORÁNEA HACIA EVENTO
-	Evento      Evento    `gorm:"foreignKey:EventoID" json:"evento,omitempty"` // Relación para que GORM traiga los datos
-	Estado      string    `gorm:"type:varchar(30);default:'Cotizacion'" json:"estado"` 
-	FechaInicio time.Time `gorm:"not null" json:"fecha_inicio"`
-	FechaFin    time.Time `gorm:"not null" json:"fecha_fin"`
-	Total       float64   `gorm:"not null" json:"total"`
-	Detalles    []Detalle `json:"detalles,omitempty"` 
+    gorm.Model
+    UsuarioID   uint      `gorm:"not null"`
+    EventoID    uint      `gorm:"not null"` // LLAVE FORÁNEA HACIA EVENTO
+    Evento      Evento    `gorm:"foreignKey:EventoID"` // Relación para que GORM traiga los datos
+    Estado      string    `gorm:"type:varchar(30);default:'Cotizacion'"` 
+    FechaInicio time.Time `gorm:"not null"`
+    FechaFin    time.Time `gorm:"not null"`
+    Total       float64   `gorm:"not null"`
+    Detalles    []Detalle // Sin etiquetas
 }
 
 // Detalle representa las unidades físicas alquiladas
