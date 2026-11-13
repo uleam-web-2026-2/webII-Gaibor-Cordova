@@ -3,10 +3,10 @@ services:
     image: postgres:15-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: Admin1234!
+      POSTGRES_PASSWORD: composepassword
       POSTGRES_DB: equiprent
     ports:
-      - "5433:5432" # Usamos 5433 en tu PC para no chocar con tu Postgres de Windows
+      - "5433:5432"
 
   api:
     build: .
@@ -16,5 +16,6 @@ services:
       PUERTO: 8080
       DATABASE_URL: postgres://postgres:composepassword@db:5432/equiprent
       CLAVE_FIRMA: secreto_desarrollo
+      TZ: America/Guayaquil
     depends_on:
       - db

@@ -12,6 +12,9 @@ Porque dentro de Docker, `localhost` es el propio contenedor. Para que la API pu
 **D4: ¿El contenedor respondió igual que el entorno local?**
 Sí, todas las peticiones desde Bruno devolvieron los mismos códigos HTTP y cuerpos JSON. La única diferencia detectada es la zona horaria en las respuestas, ya que el contenedor opera por defecto en UTC (terminación 'Z').
 
+**D5: ¿Cómo solucionamos el problema de la zona horaria UTC en el contenedor?**
+Por defecto, los contenedores operan en la zona horaria UTC (identificada por la 'Z' en las fechas). Para que la API devuelva las fechas en la hora local de Ecuador, inyectamos la variable de entorno `TZ: America/Guayaquil` en el archivo `docker-compose.yml`. Al usar una imagen base como `distroless/static-debian13`, la base de datos de zonas horarias (`tzdata`) ya viene incluida, por lo que Go adoptó el desfase de `-05:00` correctamente.
+
 ## Semana 10: Reto de diseño (Transacciones)
 
 **Estado:** Aceptado
