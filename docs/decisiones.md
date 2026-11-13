@@ -1,3 +1,17 @@
+## Semana 11: Empaquetado y Contenedores (Fase 2)
+
+**D1: ¿Por qué usamos un build multi-etapa y Distroless?**
+Para separar el entorno de construcción del de producción. La imagen final (`distroless`) no incluye el compilador de Go ni un shell (bash), lo que reduce drásticamente el peso de la imagen y minimiza la superficie de ataque.
+
+**D2: ¿Por qué pasamos las variables con `--env-file` en lugar de copiarlas en el `Dockerfile`?**
+Por seguridad. Si copiamos el `.env` en la imagen, las credenciales quedarían guardadas en el historial de capas de Docker. Pasarlas en tiempo de ejecución protege los secretos.
+
+**D3: ¿Por qué cambiamos `localhost` a `host.docker.internal`?**
+Porque dentro de Docker, `localhost` es el propio contenedor. Para que la API pueda comunicarse con el PostgreSQL instalado físicamente en la computadora anfitriona (Windows), debe usar `host.docker.internal`.
+
+**D4: ¿El contenedor respondió igual que el entorno local?**
+Sí, todas las peticiones desde Bruno devolvieron los mismos códigos HTTP y cuerpos JSON. La única diferencia detectada es la zona horaria en las respuestas, ya que el contenedor opera por defecto en UTC (terminación 'Z').
+
 ## Semana 10: Reto de diseño (Transacciones)
 
 **Estado:** Aceptado
