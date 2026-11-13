@@ -6,11 +6,9 @@ info:
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
-
 servers:
   - url: http://localhost:8080
     description: Servidor local de desarrollo
-
 paths:
   /login:
     post:
@@ -44,7 +42,6 @@ paths:
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
-
   /alquileres:
     get:
       operationId: listarAlquileres
@@ -84,7 +81,6 @@ paths:
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
-
   /alquileres/{id}/estado:
     parameters:
       - name: id
@@ -126,14 +122,12 @@ paths:
           $ref: "#/components/responses/Error404"
         "422":
           $ref: "#/components/responses/Error422"
-
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-
   schemas:
     EstadoAlquiler:
       type: string
@@ -143,7 +137,6 @@ components:
         - En Curso
         - Finalizado
         - Cancelado
-
     Alquiler:
       type: object
       required: [id, usuario_id, evento_id, fecha_inicio, estado, total]
@@ -166,7 +159,6 @@ components:
         total:
           type: number
           format: double
-
     AlquilerNuevo:
       type: object
       required: [usuario_id, evento_id, total]
@@ -181,41 +173,63 @@ components:
         total:
           type: number
           format: double
-
+    Evento:
+      description: "Entidad de eventos para alquileres (plan)"
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+    Equipo:
+      description: "Catálogo general de equipos (plan)"
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+    Unidad:
+      description: "Inventario físico de cada equipo (plan)"
+      type: object
+      properties:
+        id:
+          type: integer
+        numero_serie:
+          type: string
     Error:
       type: object
       required: [error]
       properties:
         error:
           type: string
-
   responses:
     Error400:
-      description: El servidor no entendió la petición (ID inválido o JSON malformado)
+      description: El servidor no entendió la petición
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     Error401:
-      description: No autenticado (token ausente o inválido)
+      description: No autenticado
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     Error403:
-      description: Prohibido (el rol del usuario no tiene permiso para esta ruta)
+      description: Prohibido
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     Error404:
-      description: No existe el alquiler solicitado
+      description: No encontrado
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     Error422:
-      description: Regla de negocio violada (estado inexistente o transición prohibida)
+      description: Regla de negocio violada
       content:
         application/json:
           schema:
