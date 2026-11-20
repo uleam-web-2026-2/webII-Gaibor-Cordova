@@ -11,6 +11,21 @@ Limitar `POST /login` a 5 intentos por minuto por IP (`429 Too Many Requests` a 
 
 **D4: ¿Las nuevas defensas afectaron el comportamiento normal de la API?**
 No. Al repetir las 6 peticiones principales en Bruno (`docs/taller12/peticiones.md` y `docs/taller12/logs_seis.txt`), todas devolvieron exactamente los mismos códigos HTTP (`401`, `200`, `200`, `403`, `200`, `422`) que en el taller 11.
+
+### D5 Con qué usuario se conecta la API
+La API se conecta con el usuario `equiprent_api` (`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`), sin ser dueño de ninguna tabla. Sus permisos se asignaron tabla por tabla según lo que realmente necesita el servidor:
+* `SELECT` en `cuentas`, `usuarios`, `eventos` y `equipos` (solo lectura).
+* `SELECT, UPDATE` en `unidads` (lectura y actualización de estado).
+* `SELECT, INSERT, UPDATE` en `alquilers` y `SELECT, INSERT` en `detalles`, más `USAGE, SELECT` en las secuencias `alquilers_id_seq` y `detalles_id_seq` para permitir registros nuevos con ID autoincremental.
+
+Al intentar ejecutar `DROP TABLE alquilers` con `equiprent_api` (`docs/taller12/reto_drop.txt`), PostgreSQL respondió `ERROR: must be owner of table alquilers` y rechazó la operación.
+
+### D6 Quién crea y cambia las tablas
+Las tablas las crea y migra el usuario `postgres` mediante el servicio `migrador` de `docker-compose.yml`, que ejecuta el binario de la API una sola vez con la bandera `-migrar` antes de que arranque el servicio `api`. Ese proceso corre `AutoMigrate`, siembra los datos iniciales y aplica los permisos de `equiprent_api`. Si se cambia un modelo y se arranca la API normalmente con `equiprent_api`, el servidor no ejecuta `AutoMigrate` y, si intentara alterar una tabla, PostgreSQL lo rechazaría por falta de permisos de propietario.
+
+### D7 Lo que esto no frena
+Si quedara una vulnerabilidad de inyección SQL en la API, un atacante usando `equiprent_api` ya no podría borrar tablas (`DROP TABLE`), alterar el esquema, crear nuevos usuarios ni acceder a otras bases de datos. Sin embargo, todavía podría leer los datos de las tablas con `SELECT` o modificar/insertar registros en las tablas donde la API tiene permisos de escritura (`alquilers`, `detalles`, `unidads`), por lo que el mínimo privilegio en la base complementa, pero no reemplaza, las consultas parametrizadas.
+
 ## Semana 11: Empaquetado y Contenedores (Fase 2)
 
 **D1: ¿Por qué usamos un build multi-etapa y Distroless?**
