@@ -4,10 +4,12 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/go-chi/httprate"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -75,14 +77,15 @@ func main() {
 		AllowedHeaders: []string{"Authorization", "Content-Type"},
 		MaxAge:         300,
 	}))
+	r.Use(middleware.ClientIPFromRemoteAddr) // anota la IP del cliente
 	r.Use(middleware.Logger)
 
 	// Configura los tokens usando la variable de entorno CLAVE_FIRMA
 	tokens := sesion.NuevosTokens(cfg.ClaveFirma)
 	login := &sesion.Manejador{DB: db, Tokens: tokens}
 
-	// Puerta pública para conseguir el token
-	r.Post("/login", login.Login)
+	// Pública, pero con límite: 5 intentos por minuto por IP. El sexto, 429.
+	r.With(httprate.LimitBy(5, time.Minute, porIP)).Post("/login", login.Login)
 
 	// Extraemos la conexión nativa de base de datos que sqlc necesita
 	conexion, err := db.DB()
@@ -107,4 +110,12 @@ func main() {
 
 	log.Println("escuchando en el puerto", cfg.Puerto)
 	log.Fatal(http.ListenAndServe(":"+cfg.Puerto, r))
+}
+
+// porIP dice a quién se le cuenta cada petición: a la IP que anotó
+// ClientIPFromRemoteAddr, la de la conexión. No se lee ninguna cabecera
+// que el cliente pueda escribir.
+func porIP(r *http.Request) (string, error) {
+	ip := middleware.GetClientIP(r.Context())
+	return httprate.CanonicalizeIP(ip), nil
 }

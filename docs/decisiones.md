@@ -1,3 +1,16 @@
+## Semana 12: Seguridad en la API (Inyección SQL, CORS y Rate Limiting)
+
+**D1: ¿Cómo verificamos y prevenimos la inyección SQL en el proyecto?**
+Auditamos todo el código `.go` (excluyendo tests) con `git grep` sobre patrones de consultas SQL (`docs/taller12/auditoria.txt`). Las 11 coincidencias revisadas en `docs/taller12/auditoria.md` resultaron seguras: las consultas de GORM y `sqlc` envían los valores del cliente como parámetros separados (`?` y `$1`) y nunca concatenan entrada del usuario en el SQL. Además, el `{id}` de las rutas se valida como entero antes de consultar la base, lo cual comprobamos en `docs/taller12/inyeccion.txt` (`400 Bad Request` al intentar `1 OR 1=1`).
+
+**D2: ¿Por qué restringimos CORS a `http://localhost:5173` en lugar de usar `*` y por qué `curl` sí pudo ejecutar el `PATCH`?**
+Por principio de mínimo privilegio, en `AllowedOrigins` declaramos únicamente el origen del frontend (`http://localhost:5173`) para evitar que sitios externos lean respuestas autenticadas desde el navegador. Como demostramos en `docs/taller12/cors_curl_ejecuta.txt`, CORS es una política que aplican los navegadores, no el servidor: `curl` envía la petición directamente y el servidor la ejecuta si el token JWT y el rol son válidos.
+
+**D3: ¿Por qué aplicamos el límite de peticiones (`httprate`) solo a `POST /login` y usando `ClientIPFromRemoteAddr`?**
+Limitar `POST /login` a 5 intentos por minuto por IP (`429 Too Many Requests` a partir del sexto, evidenciado en `docs/taller12/rafaga.txt`) frena ataques de fuerza bruta sin afectar el uso normal de las rutas autenticadas. Usamos `middleware.ClientIPFromRemoteAddr` para identificar al cliente por la IP real de la conexión y evitar que un atacante evada el límite falsificando cabeceras HTTP como `X-Forwarded-For`.
+
+**D4: ¿Las nuevas defensas afectaron el comportamiento normal de la API?**
+No. Al repetir las 6 peticiones principales en Bruno (`docs/taller12/peticiones.md` y `docs/taller12/logs_seis.txt`), todas devolvieron exactamente los mismos códigos HTTP (`401`, `200`, `200`, `403`, `200`, `422`) que en el taller 11.
 ## Semana 11: Empaquetado y Contenedores (Fase 2)
 
 **D1: ¿Por qué usamos un build multi-etapa y Distroless?**
