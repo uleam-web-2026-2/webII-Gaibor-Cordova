@@ -1,0 +1,11 @@
+internal/alquileres/repositorio/alquiler_gorm.go:22:    err := r.DB.Preload("Evento").Preload("Detalles").Find(&lista).Error
+internal/alquileres/repositorio/alquiler_gorm.go:34:    err := r.DB.First(&t, id).Error
+internal/alquileres/repositorio/filas/consultas.sql.go:30:	row := q.db.QueryRowContext(ctx, buscarAlquiler, id)
+internal/alquileres/repositorio/filas/consultas.sql.go:61:	result, err := q.db.ExecContext(ctx, guardarAlquiler,
+internal/alquileres/repositorio/filas/db.go:13:	ExecContext(context.Context, string, ...interface{}) (sql.Result, error)
+internal/alquileres/repositorio/filas/db.go:15:	QueryContext(context.Context, string, ...interface{}) (*sql.Rows, error)
+internal/alquileres/repositorio/filas/db.go:16:	QueryRowContext(context.Context, string, ...interface{}) *sql.Row
+internal/sesion/guardia.go:45:				responder(w, http.StatusForbidden, "solo el rol "+rol+" puede hacer esto")
+internal/sesion/usuarios.go:39:		db.Where("nombre = ?", e.nombre).Limit(1).Find(&u)
+internal/sesion/usuarios.go:66:	err := m.DB.Where("nombre = ?", pedido.Usuario).Limit(1).Find(&u).Error
+main.go:97:	log.Fatal(http.ListenAndServe(":"+cfg.Puerto, r))
