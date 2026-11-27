@@ -23,6 +23,10 @@ import (
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
 )
 
+// origenFront es el único front que puede leer las respuestas (CORS) y
+// abrir el WebSocket. Se escribe una vez, igual que en la barra del navegador.
+const origenFront = "http://localhost:5173"
+
 func main() {
 	reset := flag.Bool("reset", false, "borra las tablas y arranca con la base vacía")
 	migrar := flag.Bool("migrar", false, "ejecuta migraciones, siembra y permisos del usuario API")
@@ -83,7 +87,7 @@ func main() {
 	// CORS arriba de todo: responde las peticiones previas (OPTIONS), que
 	// no tienen manejador. Mínimo privilegio: se nombra el front, no "*".
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins: []string{"http://localhost:5173"},
+		AllowedOrigins: []string{origenFront},
 		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
 		AllowedHeaders: []string{"Authorization", "Content-Type"},
 		MaxAge:         300,
@@ -113,11 +117,16 @@ func main() {
 	// 3. Pasamos el repositorio mixto (que cumple la interfaz) al servicio
 	servicioAlquileres := services.NuevoServicio(repoSqlc)
 
+	// Los avisos: el servicio avisa al dueño cuando cambia su alquiler.
+	avisos := alquileresHTTP.NuevosAvisos(tokens, origenFront)
+	servicioAlquileres.AvisarCon(avisos)
+
 	// 4. El manejador recibe el servicio
 	manejadorAlquileres := alquileresHTTP.NuevoManejador(servicioAlquileres)
 
 	// Registramos las rutas pasándole los tokens al manejador HTTP
 	manejadorAlquileres.Rutas(r, tokens)
+	r.Get("/ws", avisos.Conectar) // fuera del guardia: el token va en la dirección
 
 	log.Println("escuchando en el puerto", cfg.Puerto)
 	log.Fatal(http.ListenAndServe(":"+cfg.Puerto, r))
