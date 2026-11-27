@@ -44,7 +44,20 @@ func (s *AlquilerServicio) Crear(alquiler *alquileres.Alquiler) error {
 	alquiler.Estado = "Cotizacion"
 	alquiler.FechaInicio = time.Now()
 
-	return s.repo.Crear(alquiler)
+	if err := s.repo.Crear(alquiler); err != nil {
+		return err
+	}
+
+	// Después de guardar: avisa a quienes administran sin nombrar el rol en el servicio.
+	if s.avisos != nil {
+		s.avisos.EnviarAlNegocio(Aviso{
+			Tipo:   "alquiler_nuevo",
+			ID:     alquiler.ID,
+			Estado: alquiler.Estado,
+		})
+	}
+
+	return nil
 }
 
 func (s *AlquilerServicio) CambiarEstado(id int, nuevoEstado string) (*alquileres.Alquiler, error) {

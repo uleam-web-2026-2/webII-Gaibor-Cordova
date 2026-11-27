@@ -120,3 +120,62 @@ func TestElAvisoLlegaSoloAlDueno(t *testing.T) {
 		t.Fatalf("eva no debía recibir nada, pero recibió %+v", nada)
 	}
 }
+
+func TestRetoAvisaALosQueAdministran(t *testing.T) {
+	srv, avisos := servidorWS()
+	defer srv.Close()
+
+	tokenLuis, _ := tokensDePrueba.Emitir(sesion.Usuario{ID: 2, Nombre: "luis", Rol: sesion.RolOperario})
+	tokenPedro, _ := tokensDePrueba.Emitir(sesion.Usuario{ID: 4, Nombre: "pedro", Rol: sesion.RolOperario})
+	tokenAna, _ := tokensDePrueba.Emitir(sesion.Usuario{ID: 1, Nombre: "ana", Rol: sesion.RolCliente})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	opts := &websocket.DialOptions{
+		HTTPHeader: http.Header{"Origin": []string{origenDePrueba}},
+	}
+
+	connLuis, _, err := websocket.Dial(ctx, urlWS(srv.URL, tokenLuis), opts)
+	if err != nil {
+		t.Fatalf("luis no pudo conectar: %v", err)
+	}
+	defer connLuis.CloseNow()
+
+	connPedro, _, err := websocket.Dial(ctx, urlWS(srv.URL, tokenPedro), opts)
+	if err != nil {
+		t.Fatalf("pedro no pudo conectar: %v", err)
+	}
+	defer connPedro.CloseNow()
+
+	connAna, _, err := websocket.Dial(ctx, urlWS(srv.URL, tokenAna), opts)
+	if err != nil {
+		t.Fatalf("ana no pudo conectar: %v", err)
+	}
+	defer connAna.CloseNow()
+
+	esperado := services.Aviso{Tipo: "alquiler_nuevo", ID: 15, Estado: "Cotizacion"}
+	avisos.EnviarAlNegocio(esperado)
+
+	var recLuis, recPedro services.Aviso
+	if err := wsjson.Read(ctx, connLuis, &recLuis); err != nil {
+		t.Fatalf("luis no recibió el aviso: %v", err)
+	}
+	if recLuis != esperado {
+		t.Fatalf("luis recibió %+v, se esperaba %+v", recLuis, esperado)
+	}
+
+	if err := wsjson.Read(ctx, connPedro, &recPedro); err != nil {
+		t.Fatalf("pedro no recibió el aviso: %v", err)
+	}
+	if recPedro != esperado {
+		t.Fatalf("pedro recibió %+v, se esperaba %+v", recPedro, esperado)
+	}
+
+	ctxAna, cancelAna := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancelAna()
+	var nada services.Aviso
+	if err := wsjson.Read(ctxAna, connAna, &nada); err == nil {
+		t.Fatalf("ana no debía recibir el aviso del negocio, pero recibió %+v", nada)
+	}
+}

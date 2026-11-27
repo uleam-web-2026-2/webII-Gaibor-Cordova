@@ -13,4 +13,5 @@ type Aviso struct {
 // a quién y qué.
 type Avisador interface {
 	Enviar(quien string, av Aviso)
+	EnviarAlNegocio(av Aviso)
 }

@@ -1,3 +1,8 @@
+## Semana 13 — reto: lo nuevo, al negocio
+
+### D4 — Cómo sabe a quién avisar
+El rol de cada conexión sale directamente del token JWT validado en `Conectar` (`internal/alquileres/http/aviso.go`) mediante `s, err := a.tokens.Leer(...)`, usando `s.Rol` para guardar el canal en el mapa `porRol`. La decisión de qué rol recibe los avisos de nuevos alquileres (`sesion.RolOperario`) se toma en `Avisos` (`EnviarAlNegocio`) y no en el servicio (`internal/alquileres/services/servicios.go`), para mantener el servicio desacoplado de los detalles de transporte y de los roles de sesión: `Crear` solo dispara el evento de dominio (`alquiler_nuevo`) a través de `EnviarAlNegocio` en la interfaz `Avisador`. Si a un usuario le cambian el rol en la base de datos mientras su WebSocket sigue abierto, su conexión continúa suscrita bajo el rol original en `porRol` hasta que se desconecte y vuelva a iniciar sesión con un token nuevo, porque el rol solo se lee del token al abrir la conexión.
+
 ## Semana 13 — los avisos en tiempo real
 
 ### D1 — Por qué WebSocket y no SSE ni sondeo

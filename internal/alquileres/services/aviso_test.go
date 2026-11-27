@@ -87,3 +87,5 @@ func TestTransicionProhibidaNoAvisa(t *testing.T) {
 		t.Fatalf("no debía avisar en transición prohibida, pero envió %d avisos", len(avisos.enviados))
 	}
 }
+
+func (f *avisadorFalso) EnviarAlNegocio(av Aviso) {}
