@@ -1,0 +1,21 @@
+info:
+  name: PATCH Alquiler 2 a En Curso (Operario)
+  type: http
+  seq: 10
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/alquileres/2/estado"
+  body:
+    type: json
+    data: '{"estado": "En Curso"}'
+  auth:
+    type: bearer
+    token: "{{token_operario}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

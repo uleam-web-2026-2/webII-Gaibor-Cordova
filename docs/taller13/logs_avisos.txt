@@ -1,0 +1,13 @@
+2026/11/26 21:47:05 "POST http://localhost:8080/login HTTP/1.1" from ::1 - 200 196B in 50.3598ms
+2026/11/26 21:52:25 "POST http://localhost:8080/login HTTP/1.1" from ::1 - 200 196B in 49.7018ms
+2026/11/26 21:54:37 "POST http://localhost:8080/alquileres HTTP/1.1" from ::1 - 400 29B in 0s
+2026/11/26 21:54:45 "POST http://localhost:8080/login HTTP/1.1" from ::1 - 200 196B in 48.3526ms
+2026/11/26 21:54:58 "POST http://localhost:8080/alquileres HTTP/1.1" from ::1 - 400 29B in 0s
+2026/11/26 21:57:30 "POST http://localhost:8080/alquileres HTTP/1.1" from ::1 - 201 157B in 69.0407ms
+2026/11/26 22:02:07 "PATCH http://localhost:8080/alquileres/2/estado HTTP/1.1" from ::1 - 401 60B in 0s
+2026/11/26 22:02:13 "POST http://localhost:8080/login HTTP/1.1" from ::1 - 200 198B in 48.6184ms
+2026/11/26 22:02:18 "PATCH http://localhost:8080/alquileres/2/estado HTTP/1.1" from ::1 - 400 41B in 0s
+2026/11/26 22:04:07 "PATCH http://localhost:8080/alquileres/2/estado HTTP/1.1" from ::1 - 200 160B in 4.3109ms
+2026/11/26 22:09:56 "PATCH http://localhost:8080/alquileres/2/estado HTTP/1.1" from ::1 - 200 159B in 3.0352ms
+2026/11/26 22:11:04 "GET http://localhost:8080/ws?token=BORRADO HTTP/1.1" from ::1 - 101 0B in 18m38.6960522s
+2026/11/26 22:11:04 "GET http://localhost:8080/ws?token=BORRADO HTTP/1.1" from ::1 - 101 0B in 23m58.4658884s
