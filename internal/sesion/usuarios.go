@@ -28,6 +28,7 @@ func (Usuario) TableName() string {
 func Sembrar(db *gorm.DB) error {
 	ejemplos := []struct{ nombre, rol, clave string }{
 		{"ana", RolCliente, "ana-2026"},
+		{"eva", RolCliente, "eva-2026"},
 		{"luis", RolOperario, "luis-2026"},
 	}
 	for _, e := range ejemplos {

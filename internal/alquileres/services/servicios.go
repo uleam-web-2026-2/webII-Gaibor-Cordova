@@ -3,7 +3,8 @@ package services
 import (
 	"errors"
 	"slices"
-	"time" // Necesario para asignar la fecha al crear
+	"strconv"
+	"time"
 
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/repositorio"
@@ -21,17 +22,18 @@ func puedePasar(de, a string) bool {
 	return slices.Contains(siguientes[de], a)
 }
 
-// CORRECCIÓN 1: Se quita el asterisco (*). Las interfaces en Go no llevan puntero.
 type AlquilerServicio struct {
-	repo repositorio.AlquilerRepository
+	repo   repositorio.AlquilerRepository
+	avisos Avisador
 }
 
-// CORRECCIÓN 2: Se quita el asterisco (*) del parámetro repo.
 func NuevoServicio(repo repositorio.AlquilerRepository) *AlquilerServicio {
 	return &AlquilerServicio{repo: repo}
 }
 
-// CORRECCIÓN 3: Se agregan los métodos que el manejador ahora delega al servicio
+func (s *AlquilerServicio) AvisarCon(a Avisador) {
+	s.avisos = a
+}
 
 func (s *AlquilerServicio) ObtenerTodos() ([]alquileres.Alquiler, error) {
 	return s.repo.ObtenerTodos()
@@ -45,7 +47,6 @@ func (s *AlquilerServicio) Crear(alquiler *alquileres.Alquiler) error {
 	return s.repo.Crear(alquiler)
 }
 
-// El método CambiarEstado se mantiene igual
 func (s *AlquilerServicio) CambiarEstado(id int, nuevoEstado string) (*alquileres.Alquiler, error) {
 	if _, existe := siguientes[nuevoEstado]; !existe {
 		return nil, errors.New("estado_inexistente")
@@ -63,6 +64,16 @@ func (s *AlquilerServicio) CambiarEstado(id int, nuevoEstado string) (*alquilere
 	t.Estado = nuevoEstado
 	if err := s.repo.Guardar(t); err != nil {
 		return nil, errors.New("error_db")
+	}
+
+	// Después de guardar: no se avisa de algo que no quedó en la base.
+	// Se le avisa solo al dueño del alquiler.
+	if s.avisos != nil {
+		s.avisos.Enviar(strconv.Itoa(int(t.UsuarioID)), Aviso{
+			Tipo:   "estado_cambiado",
+			ID:     t.ID,
+			Estado: t.Estado,
+		})
 	}
 
 	return t, nil

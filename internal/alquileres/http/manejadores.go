@@ -48,6 +48,10 @@ func (h *Handler) CrearAlquiler(w http.ResponseWriter, r *http.Request) {
     // Convertir el DTO de entrada a la entidad de dominio
     nuevoAlquiler := req.aEntidad()
 
+    if s, ok := sesion.De(r); ok && s.Rol == sesion.RolCliente {
+        nuevoAlquiler.UsuarioID = s.UsuarioID
+    }
+
     if err := h.servicio.Crear(&nuevoAlquiler); err != nil {
         errorServidor(w, "Error al guardar el alquiler")
         return
