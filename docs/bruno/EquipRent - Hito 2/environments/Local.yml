@@ -3,6 +3,6 @@ variables:
   - name: baseUrl
     value: http://localhost:8080
   - name: token_cliente
-    value: **REMOVED**
+    value: ""
   - name: token_operario
-    value: **REMOVED**
+    value: ""
