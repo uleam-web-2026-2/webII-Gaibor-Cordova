@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -11,12 +12,13 @@ import (
 type Config struct {
 	DatabaseURL string
 	Puerto      string
-	ClaveFirma  string // NUEVO CAMPO AGREGADO
+	ClaveFirma  string
+	Origenes    []string // Fronts permitidos para CORS y WebSocket
+	CabeceraIP  string   // Cabecera con la IP real del cliente ("" en local, "CF-Connecting-IP" en Render)
 }
 
 // Cargar lee el archivo .env y devuelve la configuración
 func Cargar() (*Config, error) {
-	// Intenta cargar el archivo .env (si existe en modo local)
 	_ = godotenv.Load()
 
 	dbURL := os.Getenv("DATABASE_URL")
@@ -26,18 +28,35 @@ func Cargar() (*Config, error) {
 
 	puerto := os.Getenv("PUERTO")
 	if puerto == "" {
-		puerto = "3000" // Puerto por defecto si no se especifica
+		puerto = os.Getenv("PORT") // El puerto que asigna Render (10000)
+	}
+	if puerto == "" {
+		puerto = "3000"
 	}
 
-	// LEEMOS LA CLAVE DEL TOKEN
 	claveFirma := os.Getenv("CLAVE_FIRMA")
 	if claveFirma == "" {
 		return nil, errors.New("CLAVE_FIRMA no está definida en el archivo .env")
 	}
 
+	origenesEnv := os.Getenv("ORIGENES_PERMITIDOS")
+	if origenesEnv == "" {
+		origenesEnv = "http://localhost:5173"
+	}
+	var origenes []string
+	for _, o := range strings.Split(origenesEnv, ",") {
+		if limpio := strings.TrimSpace(o); limpio != "" {
+			origenes = append(origenes, limpio)
+		}
+	}
+
+	cabeceraIP := os.Getenv("CABECERA_IP")
+
 	return &Config{
 		DatabaseURL: dbURL,
 		Puerto:      puerto,
-		ClaveFirma:  claveFirma, // LO GUARDAMOS EN LA CONFIGURACIÓN
+		ClaveFirma:  claveFirma,
+		Origenes:    origenes,
+		CabeceraIP:  cabeceraIP,
 	}, nil
 }

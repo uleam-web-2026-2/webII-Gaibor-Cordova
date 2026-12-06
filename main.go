@@ -23,10 +23,6 @@ import (
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
 )
 
-// origenFront es el único front que puede leer las respuestas (CORS) y
-// abrir el WebSocket. Se escribe una vez, igual que en la barra del navegador.
-const origenFront = "http://localhost:5173"
-
 func main() {
 	reset := flag.Bool("reset", false, "borra las tablas y arranca con la base vacía")
 	migrar := flag.Bool("migrar", false, "ejecuta migraciones, siembra y permisos del usuario API")
@@ -51,7 +47,7 @@ func main() {
 				&alquileres.Equipo{},
 				&alquileres.Evento{},
 				&alquileres.Usuario{},
-				&sesion.Usuario{}, // Borra también la tabla de cuentas
+				&sesion.Usuario{},
 			)
 		}
 
@@ -62,7 +58,7 @@ func main() {
 			&alquileres.Unidad{},
 			&alquileres.Alquiler{},
 			&alquileres.Detalle{},
-			&sesion.Usuario{}, // Crea la tabla de cuentas para el login
+			&sesion.Usuario{},
 		)
 		if err != nil {
 			log.Fatal("no se pudo migrar: ", err)
@@ -70,7 +66,6 @@ func main() {
 
 		alquileres.SembrarDatos(db)
 
-		// Siembra los usuarios de ejemplo para el login
 		if err := sesion.Sembrar(db); err != nil {
 			log.Fatal("no se pudieron sembrar los usuarios: ", err)
 		}
@@ -84,97 +79,102 @@ func main() {
 
 	r := chi.NewRouter()
 
-	// CORS arriba de todo: responde las peticiones previas (OPTIONS), que
-	// no tienen manejador. Mínimo privilegio: se nombra el front, no "*".
+	// CORS arriba de todo: usa los orígenes configurados en ORIGENES_PERMITIDOS
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins: []string{origenFront},
-		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
-		AllowedHeaders: []string{"Authorization", "Content-Type"},
-		MaxAge:         300,
+		AllowedOrigins:   cfg.Origenes,
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
+		AllowedHeaders:   []string{"Authorization", "Content-Type"},
+		AllowCredentials: true,
+		MaxAge:           300,
 	}))
-	r.Use(middleware.ClientIPFromRemoteAddr) // anota la IP del cliente
+	r.Use(ipDelCliente(cfg.CabeceraIP)) // anota la IP real del cliente
 	r.Use(middleware.Logger)
 
-	// Configura los tokens usando la variable de entorno CLAVE_FIRMA
+	// Endpoint de salud para Render y evaluación automática
+	r.Get("/salud", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("ok"))
+	})
+
 	tokens := sesion.NuevosTokens(cfg.ClaveFirma)
 	login := &sesion.Manejador{DB: db, Tokens: tokens}
 
-	// Pública, pero con límite: 5 intentos por minuto por IP. El sexto, 429.
+	// Pública, con límite: 5 intentos por minuto por IP. El sexto responde 429.
 	r.With(httprate.LimitBy(5, time.Minute, porIP)).Post("/login", login.Login)
 
-	// Extraemos la conexión nativa de base de datos que sqlc necesita
 	conexion, err := db.DB()
 	if err != nil {
 		log.Fatal("no se pudo obtener la conexión: ", err)
 	}
 
-	// 1. Instanciamos el repositorio base de GORM
 	repoGorm := &repositorio.AlquilerGormRepo{DB: db}
-
-	// 2. Lo envolvemos con el repositorio de sqlc
 	repoSqlc := repositorio.NuevoAlquilerSqlc(repoGorm, conexion)
-
-	// 3. Pasamos el repositorio mixto (que cumple la interfaz) al servicio
 	servicioAlquileres := services.NuevoServicio(repoSqlc)
 
-	// Los avisos: el servicio avisa al dueño cuando cambia su alquiler.
-	avisos := alquileresHTTP.NuevosAvisos(tokens, origenFront)
+	// Los avisos: pasamos los orígenes permitidos para el WebSocket
+	avisos := alquileresHTTP.NuevosAvisos(tokens, cfg.Origenes[0])
 	servicioAlquileres.AvisarCon(avisos)
 
-	// 4. El manejador recibe el servicio
 	manejadorAlquileres := alquileresHTTP.NuevoManejador(servicioAlquileres)
-
-	// Registramos las rutas pasándole los tokens al manejador HTTP
 	manejadorAlquileres.Rutas(r, tokens)
-	r.Get("/ws", avisos.Conectar) // fuera del guardia: el token va en la dirección
+	r.Get("/ws", avisos.Conectar)
 
 	log.Println("escuchando en el puerto", cfg.Puerto)
 	log.Fatal(http.ListenAndServe(":"+cfg.Puerto, r))
 }
 
-// porIP dice a quién se le cuenta cada petición: a la IP que anotó
-// ClientIPFromRemoteAddr, la de la conexión. No se lee ninguna cabecera
-// que el cliente pueda escribir.
+// ipDelCliente elige de dónde sale la IP. En local (sin cabecera), de la conexión.
+// En Render, lee la cabecera que pone Cloudflare (CF-Connecting-IP).
+func ipDelCliente(cabecera string) func(http.Handler) http.Handler {
+	if cabecera == "" {
+		return middleware.ClientIPFromRemoteAddr
+	}
+	return middleware.ClientIPFromHeader(cabecera)
+}
+
 func porIP(r *http.Request) (string, error) {
 	ip := middleware.GetClientIP(r.Context())
 	return httprate.CanonicalizeIP(ip), nil
 }
 
-// configurarUsuarioAPI crea el usuario de la API sin superusuario y le otorga
-// únicamente los permisos necesarios tabla por tabla.
+// configurarUsuarioAPI otorga únicamente los permisos necesarios tabla por tabla
+// al rol de la API previamente creado.
 func configurarUsuarioAPI(db *gorm.DB) {
 	usuario := os.Getenv("API_DB_USER")
 	clave := os.Getenv("API_DB_PASSWORD")
-	if usuario == "" || clave == "" {
-		log.Fatal("faltan API_DB_USER o API_DB_PASSWORD para configurar el usuario de la API")
+	if usuario == "" {
+		log.Fatal("falta API_DB_USER para configurar los permisos de la API")
 	}
 
-	crearRol := fmt.Sprintf(`
-		DO $$
-		BEGIN
-			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '%s') THEN
-				CREATE ROLE %s LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '%s';
-			ELSE
-				ALTER ROLE %s WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '%s';
-			END IF;
-		END $$;`, usuario, usuario, clave, usuario, clave)
+	// Si se provee clave (en local), crea o actualiza el rol; en Neon se crea antes por SQL
+	if clave != "" {
+		crearRol := fmt.Sprintf(`
+			DO $$
+			BEGIN
+				IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '%s') THEN
+					CREATE ROLE %s LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '%s';
+				ELSE
+					ALTER ROLE %s WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '%s';
+				END IF;
+			END $$;`, usuario, usuario, clave, usuario, clave)
 
-	if err := db.Exec(crearRol).Error; err != nil {
-		log.Fatal("error creando rol de API: ", err)
+		if err := db.Exec(crearRol).Error; err != nil {
+			log.Fatal("error creando rol de API: ", err)
+		}
+	}
+
+	var nombreBD string
+	if err := db.Raw("SELECT current_database()").Scan(&nombreBD).Error; err != nil {
+		log.Fatal("no se pudo obtener el nombre de la base de datos: ", err)
 	}
 
 	permisos := []string{
-		fmt.Sprintf("GRANT CONNECT ON DATABASE equiprent TO %s", usuario),
+		fmt.Sprintf("GRANT CONNECT ON DATABASE %s TO %s", nombreBD, usuario),
 		fmt.Sprintf("GRANT USAGE ON SCHEMA public TO %s", usuario),
 		fmt.Sprintf("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %s", usuario),
-		// Tablas de solo lectura para la API
 		fmt.Sprintf("GRANT SELECT ON TABLE cuentas, usuarios, eventos, equipos TO %s", usuario),
-		// Unidades: lectura y actualización de estado
 		fmt.Sprintf("GRANT SELECT, UPDATE ON TABLE unidads TO %s", usuario),
-		// Alquileres y detalles: lectura, creación y cambio de estado
 		fmt.Sprintf("GRANT SELECT, INSERT, UPDATE ON TABLE alquilers TO %s", usuario),
 		fmt.Sprintf("GRANT SELECT, INSERT ON TABLE detalles TO %s", usuario),
-		// Secuencias para poder hacer INSERT con ID autoincremental
 		fmt.Sprintf("GRANT USAGE, SELECT ON SEQUENCE alquilers_id_seq, detalles_id_seq TO %s", usuario),
 	}
 
