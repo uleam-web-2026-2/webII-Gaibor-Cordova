@@ -1,0 +1,27 @@
+info:
+  name: POST Crear Alquiler (Cliente)
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{baseUrl}}/alquileres"
+  body:
+    type: json
+    data: |-
+      {
+        "evento_id": 1,
+        "fecha_inicio": "2026-11-28T10:00:00Z",
+        "fecha_fin": "2026-11-29T10:00:00Z",
+        "total": 45
+      }
+  auth:
+    type: bearer
+    token: "{{token_cliente}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

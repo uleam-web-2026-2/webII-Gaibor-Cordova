@@ -3,3 +3,5 @@
 .env.atras
 #Binarios compilados.
 *.exe
+.env.*
+!.env.example

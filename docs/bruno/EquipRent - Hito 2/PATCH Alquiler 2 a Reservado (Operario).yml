@@ -1,0 +1,24 @@
+info:
+  name: PATCH Alquiler 2 a Reservado (Operario)
+  type: http
+  seq: 9
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/alquileres/2/estado"
+  body:
+    type: json
+    data: |-
+      {
+        "estado": "Reservado"
+      }
+  auth:
+    type: bearer
+    token: "{{token_operario}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

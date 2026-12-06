@@ -1,0 +1,4 @@
+=== RUN   TestRetoAvisaALosQueAdministran
+--- PASS: TestRetoAvisaALosQueAdministran (0.50s)
+PASS
+ok  	github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/http	(cached)

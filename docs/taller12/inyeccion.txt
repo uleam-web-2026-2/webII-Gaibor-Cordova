@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Content-Type: application/json; charset=utf-8
+Date: Fri, 20 Nov 2026 01:01:35 GMT
+Content-Length: 169
+
+[{"id":1,"usuario_id":3,"evento_id":1,"estado":"Reservado","fecha_inicio":"2026-11-20T19:44:10.211505-05:00","fecha_fin":"2026-11-21T19:44:10.211505-05:00","total":45}]
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+Date: Fri, 20 Nov 2026 01:02:37 GMT
+Content-Length: 54
+
+{"error":"el id debe ser un número entero positivo"}
