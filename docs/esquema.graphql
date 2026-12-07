@@ -1,0 +1,16 @@
+type ReporteIngresos {
+  estado: String!
+  cantidad: Int!
+  totalRecaudado: Float!
+}
+
+type EquipoMasAlquilado {
+  equipo: String!
+  vecesAlquilado: Int!
+  ingresosTotales: Float!
+}
+
+type Query {
+  reporteIngresos: [ReporteIngresos!]!
+  equiposMasAlquilados: [EquipoMasAlquilado!]!
+}
