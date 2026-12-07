@@ -103,7 +103,7 @@ Responde EXCLUSIVAMENTE con un objeto JSON válido (sin bloques markdown, sin te
 		},
 	})
 
-	url := "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + a.APIKey
+	url := "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + a.APIKey
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(cuerpoReq))
 	if err != nil {
 		return nil, err
