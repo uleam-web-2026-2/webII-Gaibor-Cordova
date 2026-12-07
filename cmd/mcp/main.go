@@ -66,6 +66,11 @@ func main() {
 		salida, _ := json.Marshal(resp)
 		fmt.Println(string(salida))
 	}
+
+	if err := scanner.Err(); err != nil {
+		fmt.Fprintln(os.Stderr, "error leyendo entrada estándar:", err)
+		os.Exit(1)
+	}
 }
 
 func manejarPeticion(db *gorm.DB, req rpcRequest) rpcResponse {
