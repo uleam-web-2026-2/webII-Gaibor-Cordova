@@ -1,3 +1,44 @@
+## Hito 3
+
+### 1. Broker o tabla de pendientes para la cola
+- **Qué elegimos:** Una tabla de pendientes (`cola.mensajes`) en PostgreSQL utilizando `SELECT ... FOR UPDATE SKIP LOCKED` y sondeo cada 2 segundos.
+- **Qué descartamos:** Un broker externo como RabbitMQ o Kafka.
+- **Por qué:** Permite insertar la solicitud de pago y el mensaje `cobro_pedido` dentro de la misma transacción ACID de la base de datos, evitando inconsistencias y eliminando dependencias de infraestructura adicional.
+
+### 2. Cómo evitan cobrar dos veces
+- **Qué elegimos:** Una clave de idempotencia única (`clave`) generada por la API y almacenada como `PRIMARY KEY` en la tabla `cobros` del microservicio de pagos (`INSERT ... ON CONFLICT (clave) DO NOTHING`).
+- **Qué descartamos:** Validar duplicados mediante consultas `SELECT` previas en memoria o en código Go.
+- **Por qué:** Garantiza atomicidad a nivel de motor de base de datos ante entregas repetidas de la cola o instancias concurrentes.
+
+### 3. WebSocket frente a SSE y sondeo
+- **Qué elegimos:** Conexión persistente WebSocket en `/ws?token=<token>` autenticada por sesión y filtrada por propietario del alquiler.
+- **Qué descartamos:** Sondeo periódico (`polling`) desde el cliente y Server-Sent Events (SSE).
+- **Por qué:** Entrega notificaciones instantáneas cuando el microservicio de pagos resuelve un cobro asíncrono sin sobrecargar la API con peticiones repetitivas.
+
+### 4. Por qué los reportes van por GraphQL y el resto por REST
+- **Qué elegimos:** Mantener las operaciones transaccionales en REST y exponer los reportes agregados mediante un endpoint `/graphql` con límite de profundidad configurado.
+- **Qué descartamos:** Migrar toda la API a GraphQL o crear múltiples endpoints REST ad-hoc para cada combinación de reporte.
+- **Por qué:** GraphQL permite al cliente solicitar exactamente los campos agregados necesarios en una sola consulta tipada mientras REST conserva la semántica HTTP y caché estándar.
+
+### 5. La plataforma del cliente
+- **Qué elegimos:** Aplicación web responsiva (SPA) accesible directamente desde navegador móvil y de escritorio mediante enlace HTTPS.
+- **Qué descartamos:** Aplicación nativa móvil compilada (APK/IPA) que requiere instalación previa.
+- **Por qué:** Reduce la fricción de entrada desde publicaciones en redes sociales y permite rastrear parámetros UTM (`?ref=`) y aplicar cupones de bienvenida automáticamente.
+
+### 6. Qué cambiaron por las pruebas con usuarios que no habrían visto solos
+- **Qué cambiamos:** Se incorporaron mensajes descriptivos en lenguaje natural para errores HTTP (`409`, `422`) y actualización automática del estado del pago pendiente en pantalla sin recargar la página.
+- **Por qué:** Durante las pruebas de usabilidad los usuarios no comprendían los códigos técnicos ni sabían si debían refrescar el navegador tras enviar el pago.
+
+### 7. Los dos proveedores de IA y cómo se cambia de uno a otro
+- **Qué elegimos:** Desacoplar la lógica de recomendación de equipos mediante una interfaz en el paquete de negocio con adaptadores HTTP desde el servidor, seleccionables mediante variables de entorno.
+- **Qué descartamos:** Llamar a la API del modelo directamente desde el frontend o acoplar el SDK del proveedor dentro del controlador HTTP.
+- **Por qué:** Protege la clave API en el servidor, aplica límites de uso por usuario (`429`) y permite cambiar de modelo o proveedor sin alterar las reglas del negocio.
+
+### 8. Qué herramientas expone el servidor MCP y cuáles dejaron fuera, y por qué
+- **Qué elegimos:** Exponer `mis_alquileres`, `ver_alquiler` y `cambiar_estado_alquiler` sobre el endpoint `/mcp` reutilizando la sesión y los servicios de negocio.
+- **Qué descartamos:** Exponer herramientas de borrado definitivo (`DELETE`) o procesamiento de pagos con tarjeta.
+- **Por qué:** Evita acciones destructivas irreversibles o exposición de datos financieros mediante lenguaje natural, manteniendo exactamente los mismos permisos por rol de la API.
+
 ## Semana 13 — reto: lo nuevo, al negocio
 
 ### D4 — Cómo sabe a quién avisar
