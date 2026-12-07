@@ -24,6 +24,7 @@ import (
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/cola"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/config"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/ia"
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/mcp"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
 )
 
@@ -138,6 +139,9 @@ func main() {
 	})
 
 	r.Get("/ws", avisos.Conectar)
+
+	// Servidor MCP (Streamable HTTP) dentro de la API principal
+	r.Handle("/mcp", &mcp.Manejador{Servicio: servicioAlquileres, Tokens: tokens})
 
 	// Escucha en segundo plano las respuestas del microservicio de pagos
 	go cola.Escuchar(
