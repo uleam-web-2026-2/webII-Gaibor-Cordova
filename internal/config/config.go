@@ -15,6 +15,7 @@ type Config struct {
 	ClaveFirma  string
 	Origenes    []string // Fronts permitidos para CORS y WebSocket
 	CabeceraIP  string   // Cabecera con la IP real del cliente ("" en local, "CF-Connecting-IP" en Render)
+	IAKey       string   // Clave API de Gemini para el asistente de recomendación
 }
 
 // Cargar lee el archivo .env y devuelve la configuración
@@ -51,6 +52,7 @@ func Cargar() (*Config, error) {
 	}
 
 	cabeceraIP := os.Getenv("CABECERA_IP")
+	iaKey := os.Getenv("GEMINI_API_KEY")
 
 	return &Config{
 		DatabaseURL: dbURL,
@@ -58,5 +60,6 @@ func Cargar() (*Config, error) {
 		ClaveFirma:  claveFirma,
 		Origenes:    origenes,
 		CabeceraIP:  cabeceraIP,
+		IAKey:       iaKey,
 	}, nil
 }

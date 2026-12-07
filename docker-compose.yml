@@ -46,6 +46,7 @@ services:
       PUERTO: 8080
       DATABASE_URL: postgres://${API_DB_USER:-equiprent_api}:${API_DB_PASSWORD:-equiprent_api_local}@db:5432/equiprent
       CLAVE_FIRMA: ${CLAVE_FIRMA:-clave_secreta_local_hito3}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       TZ: America/Guayaquil
     depends_on:
       migrador:
