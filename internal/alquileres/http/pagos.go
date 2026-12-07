@@ -1,0 +1,101 @@
+package http
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strconv"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/services"
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
+)
+
+func (h *Handler) PagarAlquiler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil || id <= 0 {
+		errorDatosInvalidos(w, "el id debe ser un número entero positivo")
+		return
+	}
+
+	var pedido struct {
+		Tarjeta string `json:"tarjeta"`
+		Cupon   string `json:"cupon"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&pedido); err != nil {
+		errorDatosInvalidos(w, "el cuerpo no es JSON válido")
+		return
+	}
+
+	s, _ := sesion.De(r)
+	esAdmin := s.Rol == sesion.RolOperario
+
+	sol, err := h.servicio.Pagar(uint(id), s.UsuarioID, esAdmin, pedido.Tarjeta, pedido.Cupon)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrNoEsSuyo):
+			responderError(w, http.StatusForbidden, "no puedes pagar un alquiler ajeno")
+		case errors.Is(err, services.ErrPagoEnCurso):
+			responderError(w, http.StatusConflict, "este alquiler ya tiene un pago pendiente o aprobado")
+		case err.Error() == "no_encontrado":
+			responderError(w, http.StatusNotFound, "no existe el alquiler")
+		case err.Error() == "transicion_invalida":
+			responderError(w, http.StatusUnprocessableEntity, "el estado actual del alquiler no permite pagar")
+		default:
+			errorServidor(w, "error al registrar la solicitud de pago")
+		}
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(sol)
+}
+
+func (h *Handler) VerPagoAlquiler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil || id <= 0 {
+		errorDatosInvalidos(w, "el id debe ser un número entero positivo")
+		return
+	}
+
+	s, _ := sesion.De(r)
+	esAdmin := s.Rol == sesion.RolOperario
+
+	sol, err := h.servicio.VerPago(uint(id), s.UsuarioID, esAdmin)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrNoEsSuyo):
+			responderError(w, http.StatusForbidden, "no puedes ver el pago de un alquiler ajeno")
+		case errors.Is(err, services.ErrSinPagos), err.Error() == "no_encontrado":
+			responderError(w, http.StatusNotFound, "no se encontró un pago para este alquiler")
+		default:
+			errorServidor(w, "error al consultar el pago")
+		}
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(sol)
+}
+
+func (h *Handler) RutasDePago(r chi.Router, tokens *sesion.Tokens) {
+	conSesion := r.With(tokens.Autenticar)
+	conSesion.Post("/alquileres/{id}/pago", h.PagarAlquiler)
+	conSesion.Get("/alquileres/{id}/pago", h.VerPagoAlquiler)
+}
+
+// AtenderCobros es la puerta de entrada desde la cola para cobro_resuelto
+func AtenderCobros(servicio *services.AlquilerServicio) func(ctx context.Context, cuerpo []byte) error {
+	return func(ctx context.Context, cuerpo []byte) error {
+		var m services.CobroResuelto
+		if err := json.Unmarshal(cuerpo, &m); err != nil {
+			slog.Warn("cola: mensaje cobro_resuelto inválido, se descarta", "err", err)
+			return nil // se descarta para no trabar la cola
+		}
+		return servicio.ResolverPago(m)
+	}
+}

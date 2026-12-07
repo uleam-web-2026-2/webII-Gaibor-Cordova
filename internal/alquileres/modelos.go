@@ -61,3 +61,43 @@ type Detalle struct {
 	UnidadID   uint    `gorm:"not null" json:"unidad_id"`
 	Precio     float64 `gorm:"not null" json:"precio"`
 }
+
+
+// SolicitudPago guarda el historial de cobros pedidos al microservicio
+type SolicitudPago struct {
+	gorm.Model
+	AlquilerID   uint   `gorm:"not null;index" json:"alquiler_id"`
+	Clave        string `gorm:"size:64;uniqueIndex;not null" json:"-"`
+	Monto        int    `gorm:"not null" json:"monto"` // en centavos
+	Cupon        string `gorm:"size:50" json:"cupon"`
+	Estado       string `gorm:"size:20;not null" json:"estado"` // pendiente, aprobado, rechazado
+	MontoCobrado int    `gorm:"not null" json:"monto_cobrado"`
+	Motivo       string `gorm:"size:200" json:"motivo"`
+}
+
+const (
+	TemaCobroPedido   = "cobro_pedido"
+	TemaCobroResuelto = "cobro_resuelto"
+
+	PagoPendiente = "pendiente"
+	PagoAprobado  = "aprobado"
+	PagoRechazado = "rechazado"
+)
+
+// PedidoCobro es el mensaje que la API deja en la cola para el microservicio pagos
+type PedidoCobro struct {
+	Clave      string `json:"clave"`
+	AlquilerID uint   `json:"alquiler_id"`
+	Monto      int    `json:"monto"` // centavos
+	Cupon      string `json:"cupon"`
+	Tarjeta    string `json:"tarjeta"`
+}
+
+// CobroResuelto es el mensaje que pagos devuelve cuando termina de cobrar
+type CobroResuelto struct {
+	Clave        string `json:"clave"`
+	AlquilerID   uint   `json:"alquiler_id"`
+	Estado       string `json:"estado"` // aprobado o rechazado
+	MontoCobrado int    `json:"monto_cobrado"`
+	Motivo       string `json:"motivo"`
+}

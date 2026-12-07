@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -19,11 +21,14 @@ import (
 	alquileresHTTP "github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/http"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/repositorio"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/services"
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/cola"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/config"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
 )
 
 func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+
 	reset := flag.Bool("reset", false, "borra las tablas y arranca con la base vacía")
 	migrar := flag.Bool("migrar", false, "ejecuta migraciones, siembra y permisos del usuario API")
 	flag.Parse()
@@ -41,6 +46,7 @@ func main() {
 	if *reset || *migrar {
 		if *reset {
 			db.Migrator().DropTable(
+				&alquileres.SolicitudPago{},
 				&alquileres.Detalle{},
 				&alquileres.Alquiler{},
 				&alquileres.Unidad{},
@@ -58,6 +64,7 @@ func main() {
 			&alquileres.Unidad{},
 			&alquileres.Alquiler{},
 			&alquileres.Detalle{},
+			&alquileres.SolicitudPago{},
 			&sesion.Usuario{},
 		)
 		if err != nil {
@@ -110,13 +117,26 @@ func main() {
 	repoSqlc := repositorio.NuevoAlquilerSqlc(repoGorm, conexion)
 	servicioAlquileres := services.NuevoServicio(repoSqlc)
 
+	// Conectamos el repositorio de pagos
+	servicioAlquileres.CobrarCon(&repositorio.PagosGorm{DB: db})
+
 	// Los avisos: pasamos los orígenes permitidos para el WebSocket
 	avisos := alquileresHTTP.NuevosAvisos(tokens, cfg.Origenes[0])
 	servicioAlquileres.AvisarCon(avisos)
 
 	manejadorAlquileres := alquileresHTTP.NuevoManejador(servicioAlquileres)
 	manejadorAlquileres.Rutas(r, tokens)
+	manejadorAlquileres.RutasDePago(r, tokens)
 	r.Get("/ws", avisos.Conectar)
+
+	// Escucha en segundo plano las respuestas del microservicio de pagos
+	go cola.Escuchar(
+		context.Background(),
+		conexion,
+		services.TemaCobroResuelto,
+		2*time.Second,
+		alquileresHTTP.AtenderCobros(servicioAlquileres),
+	)
 
 	log.Println("escuchando en el puerto", cfg.Puerto)
 	log.Fatal(http.ListenAndServe(":"+cfg.Puerto, r))
@@ -137,7 +157,7 @@ func porIP(r *http.Request) (string, error) {
 }
 
 // configurarUsuarioAPI otorga únicamente los permisos necesarios tabla por tabla
-// al rol de la API previamente creado.
+// al rol de la API previamente creado y configura el esquema de la cola.
 func configurarUsuarioAPI(db *gorm.DB) {
 	usuario := os.Getenv("API_DB_USER")
 	clave := os.Getenv("API_DB_PASSWORD")
@@ -162,6 +182,40 @@ func configurarUsuarioAPI(db *gorm.DB) {
 		}
 	}
 
+	// Asegura que el rol pagos_cola exista (para local o si no se creó antes en Neon)
+	claveCola := os.Getenv("PAGOS_COLA_PASSWORD")
+	if claveCola == "" {
+		claveCola = "pagos_cola_local"
+	}
+	crearRolCola := fmt.Sprintf(`
+		DO $$
+		BEGIN
+			IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pagos_cola') THEN
+				CREATE ROLE pagos_cola LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '%s';
+			END IF;
+		END $$;`, claveCola)
+	if err := db.Exec(crearRolCola).Error; err != nil {
+		log.Fatal("error asegurando rol pagos_cola: ", err)
+	}
+
+	// Crea el esquema y tabla de la cola si no existen
+	esquemaCola := []string{
+		"CREATE SCHEMA IF NOT EXISTS cola",
+		`CREATE TABLE IF NOT EXISTS cola.mensajes (
+			id bigserial PRIMARY KEY,
+			tema text NOT NULL,
+			cuerpo text NOT NULL,
+			creado_en timestamptz NOT NULL DEFAULT now(),
+			procesado_en timestamptz
+		)`,
+		"CREATE INDEX IF NOT EXISTS idx_cola_pendientes ON cola.mensajes (tema, id) WHERE procesado_en IS NULL",
+	}
+	for _, q := range esquemaCola {
+		if err := db.Exec(q).Error; err != nil {
+			log.Fatalf("error creando esquema cola (%s): %v", q, err)
+		}
+	}
+
 	var nombreBD string
 	if err := db.Raw("SELECT current_database()").Scan(&nombreBD).Error; err != nil {
 		log.Fatal("no se pudo obtener el nombre de la base de datos: ", err)
@@ -169,13 +223,17 @@ func configurarUsuarioAPI(db *gorm.DB) {
 
 	permisos := []string{
 		fmt.Sprintf("GRANT CONNECT ON DATABASE %s TO %s", nombreBD, usuario),
+		fmt.Sprintf("GRANT CONNECT ON DATABASE %s TO pagos_cola", nombreBD),
 		fmt.Sprintf("GRANT USAGE ON SCHEMA public TO %s", usuario),
 		fmt.Sprintf("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %s", usuario),
 		fmt.Sprintf("GRANT SELECT ON TABLE cuentas, usuarios, eventos, equipos TO %s", usuario),
 		fmt.Sprintf("GRANT SELECT, UPDATE ON TABLE unidads TO %s", usuario),
-		fmt.Sprintf("GRANT SELECT, INSERT, UPDATE ON TABLE alquilers TO %s", usuario),
+		fmt.Sprintf("GRANT SELECT, INSERT, UPDATE ON TABLE alquilers, solicitud_pagos TO %s", usuario),
 		fmt.Sprintf("GRANT SELECT, INSERT ON TABLE detalles TO %s", usuario),
-		fmt.Sprintf("GRANT USAGE, SELECT ON SEQUENCE alquilers_id_seq, detalles_id_seq TO %s", usuario),
+		fmt.Sprintf("GRANT USAGE, SELECT ON SEQUENCE alquilers_id_seq, detalles_id_seq, solicitud_pagos_id_seq TO %s", usuario),
+		fmt.Sprintf("GRANT USAGE ON SCHEMA cola TO %s, pagos_cola", usuario),
+		fmt.Sprintf("GRANT SELECT, INSERT, UPDATE ON cola.mensajes TO %s, pagos_cola", usuario),
+		fmt.Sprintf("GRANT USAGE ON SEQUENCE cola.mensajes_id_seq TO %s, pagos_cola", usuario),
 	}
 
 	for _, q := range permisos {

@@ -3,7 +3,7 @@ services:
     image: postgres:15-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: equiprent
     ports:
       - "5433:5432"
@@ -18,11 +18,22 @@ services:
     command: ["-migrar"]
     environment:
       PUERTO: 8080
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/equiprent
-      CLAVE_FIRMA: ${CLAVE_FIRMA}
-      API_DB_USER: ${API_DB_USER}
-      API_DB_PASSWORD: ${API_DB_PASSWORD}
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/equiprent
+      CLAVE_FIRMA: ${CLAVE_FIRMA:-clave_secreta_local_hito3}
+      API_DB_USER: ${API_DB_USER:-equiprent_api}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:-equiprent_api_local}
+      PAGOS_COLA_PASSWORD: ${PAGOS_COLA_PASSWORD:-pagos_cola_local}
       TZ: America/Guayaquil
+    depends_on:
+      db:
+        condition: service_healthy
+
+  init-db-pagos:
+    image: postgres:15-alpine
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    command: >
+      sh -c "psql -h db -U postgres -tc \"SELECT 1 FROM pg_database WHERE datname = 'pagos'\" | grep -q 1 || psql -h db -U postgres -c \"CREATE DATABASE pagos;\""
     depends_on:
       db:
         condition: service_healthy
@@ -33,9 +44,24 @@ services:
       - "8080:8080"
     environment:
       PUERTO: 8080
-      DATABASE_URL: postgres://${API_DB_USER}:${API_DB_PASSWORD}@db:5432/equiprent
-      CLAVE_FIRMA: ${CLAVE_FIRMA}
+      DATABASE_URL: postgres://${API_DB_USER:-equiprent_api}:${API_DB_PASSWORD:-equiprent_api_local}@db:5432/equiprent
+      CLAVE_FIRMA: ${CLAVE_FIRMA:-clave_secreta_local_hito3}
       TZ: America/Guayaquil
     depends_on:
       migrador:
+        condition: service_completed_successfully
+
+  pagos:
+    build: ./pagos
+    ports:
+      - "3001:3001"
+    environment:
+      PUERTO: 3001
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/pagos?sslmode=disable
+      COLA_DATABASE_URL: postgres://pagos_cola:${PAGOS_COLA_PASSWORD:-pagos_cola_local}@db:5432/equiprent?sslmode=disable
+      TZ: America/Guayaquil
+    depends_on:
+      migrador:
+        condition: service_completed_successfully
+      init-db-pagos:
         condition: service_completed_successfully

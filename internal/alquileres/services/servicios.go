@@ -10,9 +10,12 @@ import (
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/repositorio"
 )
 
+const EstadoPagado = "Pagado"
+
 var siguientes = map[string][]string{
 	"Cotizacion": {"Reservado", "Cancelado"},
-	"Reservado":  {"En Curso", "Cancelado"},
+	"Reservado":  {"Pagado", "En Curso", "Cancelado"},
+	"Pagado":     {"En Curso", "Cancelado"},
 	"En Curso":   {"Finalizado"},
 	"Finalizado": {},
 	"Cancelado":  {},
@@ -25,6 +28,7 @@ func puedePasar(de, a string) bool {
 type AlquilerServicio struct {
 	repo   repositorio.AlquilerRepository
 	avisos Avisador
+	pagos  RepositorioPagos
 }
 
 func NuevoServicio(repo repositorio.AlquilerRepository) *AlquilerServicio {
@@ -61,6 +65,9 @@ func (s *AlquilerServicio) Crear(alquiler *alquileres.Alquiler) error {
 }
 
 func (s *AlquilerServicio) CambiarEstado(id int, nuevoEstado string) (*alquileres.Alquiler, error) {
+	if nuevoEstado == EstadoPagado {
+		return nil, errors.New("transicion_invalida") // solo el pago aprobado lo deja pagado
+	}
 	if _, existe := siguientes[nuevoEstado]; !existe {
 		return nil, errors.New("estado_inexistente")
 	}
@@ -91,3 +98,4 @@ func (s *AlquilerServicio) CambiarEstado(id int, nuevoEstado string) (*alquilere
 
 	return t, nil
 }
+
