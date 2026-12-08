@@ -8,17 +8,17 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// Config almacena las variables de entorno
 type Config struct {
 	DatabaseURL string
 	Puerto      string
 	ClaveFirma  string
-	Origenes    []string // Fronts permitidos para CORS y WebSocket
-	CabeceraIP  string   // Cabecera con la IP real del cliente ("" en local, "CF-Connecting-IP" en Render)
-	IAKey       string   // Clave API de Gemini para el asistente de recomendación
+	Origenes    []string
+	CabeceraIP  string
+	ProveedorIA string // "gemini" (por defecto) o "groq"
+	IAKey       string // GEMINI_API_KEY
+	GroqKey     string // GROQ_API_KEY
 }
 
-// Cargar lee el archivo .env y devuelve la configuración
 func Cargar() (*Config, error) {
 	_ = godotenv.Load()
 
@@ -29,7 +29,7 @@ func Cargar() (*Config, error) {
 
 	puerto := os.Getenv("PUERTO")
 	if puerto == "" {
-		puerto = os.Getenv("PORT") // El puerto que asigna Render (10000)
+		puerto = os.Getenv("PORT")
 	}
 	if puerto == "" {
 		puerto = "3000"
@@ -51,15 +51,19 @@ func Cargar() (*Config, error) {
 		}
 	}
 
-	cabeceraIP := os.Getenv("CABECERA_IP")
-	iaKey := os.Getenv("GEMINI_API_KEY")
+	proveedor := strings.ToLower(strings.TrimSpace(os.Getenv("PROVEEDOR_IA")))
+	if proveedor == "" {
+		proveedor = "gemini"
+	}
 
 	return &Config{
 		DatabaseURL: dbURL,
 		Puerto:      puerto,
 		ClaveFirma:  claveFirma,
 		Origenes:    origenes,
-		CabeceraIP:  cabeceraIP,
-		IAKey:       iaKey,
+		CabeceraIP:  os.Getenv("CABECERA_IP"),
+		ProveedorIA: proveedor,
+		IAKey:       strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
+		GroqKey:     strings.TrimSpace(os.Getenv("GROQ_API_KEY")),
 	}, nil
 }

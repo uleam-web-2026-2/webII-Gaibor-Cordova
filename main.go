@@ -23,6 +23,7 @@ import (
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres/services"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/cola"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/config"
+	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/graphql"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/ia"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/mcp"
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/sesion"
@@ -130,13 +131,15 @@ func main() {
 	manejadorAlquileres.Rutas(r, tokens)
 	manejadorAlquileres.RutasDePago(r, tokens)
 
-	// Asistente de IA para recomendación de equipos
-	asistenteIA := ia.NuevoAsistente(db, cfg.IAKey)
+	// Asistente de IA con dos proveedores (Gemini / Groq) y límite por usuario
+	modeloIA := ia.ElegirProveedor(cfg.ProveedorIA, cfg.IAKey, cfg.GroqKey)
+	asistenteIA := ia.NuevoAsistente(db, modeloIA)
 	manejadorIA := ia.Manejador{Asistente: asistenteIA}
-	r.Group(func(r chi.Router) {
-		r.Use(httprate.LimitBy(10, time.Minute, porIP))
-		manejadorIA.Rutas(r, tokens)
-	})
+	manejadorIA.Rutas(r, tokens)
+
+	// Reportes operativos con GraphQL
+	manejadorGraphQL := &graphql.Manejador{DB: db}
+	manejadorGraphQL.Rutas(r, tokens)
 
 	r.Get("/ws", avisos.Conectar)
 

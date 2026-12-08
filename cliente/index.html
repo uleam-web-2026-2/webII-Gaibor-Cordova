@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EquipRent — Alquiler de Equipos Audiovisuales y Eventos</title>
+
+  <!-- Etiquetas Open Graph para previsualización en redes sociales -->
+  <meta property="og:title" content="EquipRent — Alquiler de Equipos para Eventos" />
+  <meta property="og:description" content="Cotiza sonido, iluminación y pantallas para tu evento en minutos. Usa el cupón BIENVENIDA y obtén 20% de descuento." />
+  <meta property="og:image" content="https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=1200&q=80" />
+  <meta property="og:type" content="website" />
+
+  <!-- Analítica web externa (Cloudflare Web Analytics) -->
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "equiprent-analytics-hito3"}'></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>EquipRent</strong>
+      <span class="badge">Plataforma de Alquiler</span>
+    </div>
+    <nav class="nav-actions">
+      <button type="button" id="btn-nav-app" class="btn-link oculto">Panel</button>
+      <button type="button" id="btn-nav-privacidad" class="btn-link">Aviso de Privacidad</button>
+      <span id="usuario-badge" class="user-pill oculto"></span>
+      <button type="button" id="btn-salir" class="btn-sec oculto">Cerrar sesión</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Banner promocional automático al entrar con ?ref= -->
+    <section id="banner-cupon" class="promo-banner oculto" data-cupon="BIENVENIDA">
+      <div>
+        <strong>¡Bienvenido desde redes sociales!</strong> Tienes activo el cupón
+        <code id="codigo-cupon-banner">BIENVENIDA</code> (20% de descuento en tu primer alquiler).
+      </div>
+      <span id="ref-origen" class="tag"></span>
+    </section>
+
+    <!-- Vista 1: Inicio de sesión / Acceso -->
+    <section id="vista-login" class="card max-sm">
+      <h1>Iniciar sesión en EquipRent</h1>
+      <p class="muted">Accede como cliente para cotizar y pagar tus equipos, o como operario para gestionar reservas y reportes.</p>
+
+      <form id="form-login" class="stack">
+        <label>
+          Usuario
+          <input type="text" id="login-usuario" placeholder="ana o luis" required />
+        </label>
+        <label>
+          Contraseña
+          <input type="password" id="login-clave" placeholder="••••••••" required />
+        </label>
+        <div class="row-gap">
+          <button type="submit" id="btn-login" class="btn-primary">Entrar</button>
+          <button type="button" id="btn-demo-ana" class="btn-sec">Demo Cliente (ana)</button>
+          <button type="button" id="btn-demo-luis" class="btn-sec">Demo Operario (luis)</button>
+        </div>
+        <p id="login-estado" class="status-msg"></p>
+      </form>
+
+      <p class="legal-note">
+        Al iniciar sesión o crear una solicitud aceptas nuestro
+        <a href="#privacidad" id="link-privacidad-registro">Aviso de Privacidad</a>.
+      </p>
+    </section>
+
+    <!-- Vista 2: Panel principal (Cliente / Operario) -->
+    <section id="vista-panel" class="oculto">
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="tab-alquileres">Alquileres y Pagos</button>
+        <button type="button" class="tab" data-tab="tab-ia" id="tab-btn-ia">Asistente IA</button>
+        <button type="button" class="tab oculto" data-tab="tab-reportes" id="tab-btn-reportes">Reportes GraphQL</button>
+        <span id="ws-indicador" class="ws-pill">WS: desconectado</span>
+      </div>
+
+      <!-- Pestaña A: Alquileres y Pagos -->
+      <div id="tab-alquileres" class="tab-content">
+        <div class="grid-2">
+          <!-- Formulario nueva cotización (Cliente) -->
+          <div class="card" id="card-crear-alquiler">
+            <h2>Solicitar nueva cotización</h2>
+            <form id="form-alquiler" class="stack">
+              <label>
+                Evento
+                <select id="alq-evento">
+                  <option value="1">Conferencia Empresarial</option>
+                  <option value="2">Concierto / Feria</option>
+                  <option value="3">Graduación Universitaria</option>
+                </select>
+              </label>
+              <label>
+                Monto estimado (USD)
+                <input type="number" id="alq-total" value="150" min="10" step="0.01" required />
+              </label>
+              <label>
+                Fecha de devolución
+                <input type="datetime-local" id="alq-fecha-fin" required />
+              </label>
+              <button type="submit" class="btn-primary">Crear cotización</button>
+              <p id="alq-crear-msg" class="status-msg"></p>
+            </form>
+          </div>
+
+          <!-- Formulario de pago de prueba (Cliente) -->
+          <div class="card" id="card-pagar-alquiler">
+            <h2>Pagar alquiler reservado</h2>
+            <div class="test-cards-box">
+              <p><strong>Tarjetas de prueba habilitadas:</strong></p>
+              <ul>
+                <li><code>4242 4242 4242 4242</code> — Pago aprobado</li>
+                <li><code>4000 0000 0000 0002</code> — Pago rechazado por fondos</li>
+              </ul>
+            </div>
+            <form id="form-pago" class="stack">
+              <label>
+                Alquiler a pagar (estado Reservado)
+                <select id="pago-alquiler-id" required></select>
+              </label>
+              <label>
+                Número de tarjeta de prueba
+                <input type="text" id="pago-tarjeta" value="4242424242424242" required />
+              </label>
+              <label>
+                Cupón promocional (opcional)
+                <input type="text" id="pago-cupon" placeholder="BIENVENIDA" />
+              </label>
+              <div id="resumen-descuento" class="discount-box">
+                Selecciona un alquiler reservado para calcular el monto.
+              </div>
+              <button type="submit" class="btn-primary" id="btn-enviar-pago">Confirmar pago</button>
+              <p id="pago-msg" class="status-msg"></p>
+            </form>
+          </div>
+        </div>
+
+        <!-- Tabla de Alquileres -->
+        <div class="card mt-1">
+          <div class="row-between">
+            <h2>Listado de alquileres</h2>
+            <button type="button" id="btn-recargar-alq" class="btn-sec">Actualizar</button>
+          </div>
+          <p id="alq-lista-estado" class="status-msg">Cargando alquileres...</p>
+          <div class="table-wrap">
+            <table id="tabla-alquileres" class="oculto">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Cliente</th>
+                  <th>Evento</th>
+                  <th>Total</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-alquileres"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pestaña B: Asistente de IA -->
+      <div id="tab-ia" class="tab-content oculto">
+        <div class="card max-md">
+          <h2>Asistente IA de Recomendación</h2>
+          <p class="muted">Describe tu evento y presupuesto para sugerir los equipos ideales de nuestro catálogo.</p>
+          <form id="form-ia" class="stack">
+            <div class="grid-2">
+              <label>
+                Tipo de evento
+                <input type="text" id="ia-tipo" value="Conferencia técnica" required />
+              </label>
+              <label>
+                Asistentes estimados
+                <input type="number" id="ia-asistentes" value="80" min="1" required />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label>
+                Días de alquiler
+                <input type="number" id="ia-dias" value="2" min="1" required />
+              </label>
+              <label>
+                Presupuesto máximo (USD)
+                <input type="number" id="ia-presupuesto" value="400" min="10" required />
+              </label>
+            </div>
+            <label>
+              Necesidades adicionales
+              <textarea id="ia-descripcion" rows="2" placeholder="Ej. Sonido claro para ponentes y proyección HD">Sonido claro para ponentes y proyección HD</textarea>
+            </label>
+            <button type="submit" class="btn-primary" id="btn-ia-enviar">Pedir recomendación</button>
+          </form>
+          <p id="ia-estado" class="status-msg"></p>
+          <div id="ia-resultado" class="ia-box oculto"></div>
+        </div>
+      </div>
+
+      <!-- Pestaña C: Reportes GraphQL (Solo Operario) -->
+      <div id="tab-reportes" class="tab-content oculto">
+        <div class="card">
+          <div class="row-between">
+            <h2>Reportes Operativos (GraphQL)</h2>
+            <button type="button" id="btn-cargar-graphql" class="btn-primary">Consultar reportes</button>
+          </div>
+          <p id="gql-estado" class="status-msg"></p>
+          <div class="grid-2 mt-1">
+            <div>
+              <h3>Ingresos por estado</h3>
+              <div id="gql-ingresos"></div>
+            </div>
+            <div>
+              <h3>Equipos más alquilados</h3>
+              <div id="gql-equipos"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Vista 3: Aviso de Privacidad (6 títulos obligatorios) -->
+    <section id="vista-privacidad" class="card max-md oculto">
+      <div class="row-between">
+        <h1>Aviso de Privacidad</h1>
+        <button type="button" id="btn-volver-privacidad" class="btn-sec">Volver</button>
+      </div>
+      <p class="muted">Última actualización: diciembre de 2026 — EquipRent</p>
+
+      <h2>Qué datos pedimos</h2>
+      <p>Solicitamos únicamente tu nombre de usuario, rol operativo, detalles del evento (fecha, duración, equipos seleccionados) y datos simulados de pago en entorno de pruebas.</p>
+
+      <h2>Para qué los usamos</h2>
+      <p>Utilizamos estos datos para gestionar cotizaciones, validar disponibilidad de inventario, procesar cobros de prueba, enviar avisos de estado en tiempo real y emitir recomendaciones técnicas de equipamiento.</p>
+
+      <h2>Quién los ve</h2>
+      <p>Cada cliente visualiza exclusivamente sus propios alquileres. El personal con rol de operario accede al listado general para aprobar reservas y coordinar entregas. No vendemos ni cedemos datos a terceros.</p>
+
+      <h2>Analítica</h2>
+      <p>Empleamos Cloudflare Web Analytics sin cookies invasivas ni seguimiento entre sitios para medir visitas agregadas, páginas consultadas y efectividad de campañas identificadas mediante parámetros de referencia.</p>
+
+      <h2>Inteligencia artificial</h2>
+      <p>Cuando utilizas el asistente de recomendación, enviamos únicamente las características del evento (tipo, asistentes, días y presupuesto) junto con nuestro catálogo público al proveedor de IA configurado, sin incluir contraseñas ni datos personales identificables.</p>
+
+      <h2>Contacto</h2>
+      <p>Para consultas, rectificación o eliminación de registros de prueba, puedes escribir al equipo responsable de EquipRent mediante el correo institucional de soporte del proyecto.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

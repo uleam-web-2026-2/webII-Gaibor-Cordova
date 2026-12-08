@@ -1,13 +1,10 @@
 package ia
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
@@ -16,17 +13,17 @@ import (
 	"github.com/uleam-web-2026-2/webII-Gaibor-Cordova/internal/alquileres"
 )
 
+var ErrProveedorNoDisponible = errors.New("el asistente de IA no está disponible en este momento")
+
 type Asistente struct {
 	DB     *gorm.DB
-	APIKey string
-	Client *http.Client
+	Modelo Modelo
 }
 
-func NuevoAsistente(db *gorm.DB, apiKey string) *Asistente {
+func NuevoAsistente(db *gorm.DB, modelo Modelo) *Asistente {
 	return &Asistente{
 		DB:     db,
-		APIKey: strings.TrimSpace(apiKey),
-		Client: &http.Client{Timeout: 20 * time.Second},
+		Modelo: modelo,
 	}
 }
 
@@ -54,8 +51,8 @@ type RespuestaRecomendacion struct {
 }
 
 func (a *Asistente) Recomendar(ctx context.Context, p PeticionRecomendacion) (*RespuestaRecomendacion, error) {
-	if a.APIKey == "" {
-		return nil, errors.New("GEMINI_API_KEY no configurada en el servidor")
+	if a.Modelo == nil {
+		return nil, ErrProveedorNoDisponible
 	}
 	if p.Dias <= 0 {
 		p.Dias = 1
@@ -93,54 +90,21 @@ Responde EXCLUSIVAMENTE con un objeto JSON válido (sin bloques markdown, sin te
   "consejo": "recomendación logística breve"
 }`, catalogo.String(), p.TipoEvento, p.Asistentes, p.Dias, p.Presupuesto, p.Descripcion)
 
-	cuerpoReq, _ := json.Marshal(map[string]any{
-		"contents": []map[string]any{
-			{"parts": []map[string]string{{"text": prompt}}},
-		},
-		"generationConfig": map[string]any{
-			"responseMimeType": "application/json",
-			"temperature":      0.2,
-		},
-	})
+	ctxIA, cancelar := context.WithTimeout(ctx, 6*time.Second)
+	defer cancelar()
 
-	url := "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + a.APIKey
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(cuerpoReq))
+	textoJSON, err := a.Modelo.Completar(ctxIA, prompt)
 	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := a.Client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("error conectando con Gemini: %w", err)
-	}
-	defer resp.Body.Close()
-
-	datos, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("error de Gemini (%d): %s", resp.StatusCode, string(datos))
+		return nil, fmt.Errorf("%w: %v", ErrProveedorNoDisponible, err)
 	}
 
-	var env struct {
-		Candidates []struct {
-			Content struct {
-				Parts []struct {
-					Text string `json:"text"`
-				} `json:"parts"`
-			} `json:"content"`
-		} `json:"candidates"`
-	}
-	if err := json.Unmarshal(datos, &env); err != nil || len(env.Candidates) == 0 || len(env.Candidates[0].Content.Parts) == 0 {
-		return nil, errors.New("respuesta vacía o inválida del modelo IA")
-	}
-
-	textoJSON := strings.TrimSpace(env.Candidates[0].Content.Parts[0].Text)
+	textoJSON = strings.TrimSpace(textoJSON)
 	textoJSON = strings.TrimPrefix(textoJSON, "```json")
 	textoJSON = strings.TrimSuffix(textoJSON, "```")
 
 	var resultado RespuestaRecomendacion
 	if err := json.Unmarshal([]byte(strings.TrimSpace(textoJSON)), &resultado); err != nil {
-		return nil, fmt.Errorf("no se pudo interpretar el JSON de IA: %w", err)
+		return nil, fmt.Errorf("%w: respuesta inválida", ErrProveedorNoDisponible)
 	}
 	return &resultado, nil
 }

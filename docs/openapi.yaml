@@ -1,15 +1,34 @@
 openapi: 3.1.0
 info:
   title: EquipRent API
-  version: 1.0.0
-  description: API para la gestión de alquiler de equipos y logística para eventos.
+  version: 3.0.0
+  description: API para la gestión de alquiler de equipos audiovisuales y logística para eventos.
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
 servers:
-  - url: http://localhost:8080
+  - url: https://equiprent-api.onrender.com
+    description: Servidor de producción en Render
+  - url: http://localhost:3000
     description: Servidor local de desarrollo
+
 paths:
+  /salud:
+    get:
+      operationId: verificarSalud
+      summary: Verifica que el servicio esté activo
+      security: []
+      responses:
+        "200":
+          description: Servicio operativo
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: ok
+        "400":
+          $ref: "#/components/responses/Error400"
+
   /login:
     post:
       operationId: iniciarSesion
@@ -27,6 +46,9 @@ paths:
                   type: string
                 clave:
                   type: string
+            example:
+              usuario: ana
+              clave: ana-2026
       responses:
         "200":
           description: El token de la sesión
@@ -38,14 +60,19 @@ paths:
                 properties:
                   token:
                     type: string
+              example:
+                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ejemplo
         "400":
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
+        "429":
+          $ref: "#/components/responses/Error429"
+
   /alquileres:
     get:
       operationId: listarAlquileres
-      summary: Lista todos los alquileres registrados
+      summary: Lista los alquileres visibles según el rol del usuario autenticado
       security:
         - bearerAuth: []
       responses:
@@ -70,6 +97,11 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/AlquilerNuevo"
+            example:
+              usuario_id: 2
+              evento_id: 1
+              fecha_fin: "2026-12-15T18:00:00-05:00"
+              total: 150.00
       responses:
         "201":
           description: El alquiler creado en estado Cotizacion
@@ -81,6 +113,7 @@ paths:
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
+
   /alquileres/{id}/estado:
     parameters:
       - name: id
@@ -105,6 +138,8 @@ paths:
               properties:
                 estado:
                   $ref: "#/components/schemas/EstadoAlquiler"
+            example:
+              estado: Reservado
       responses:
         "200":
           description: El alquiler con su estado actualizado
@@ -122,6 +157,209 @@ paths:
           $ref: "#/components/responses/Error404"
         "422":
           $ref: "#/components/responses/Error422"
+
+  /alquileres/{id}/pago:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID numérico positivo del alquiler
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: iniciarPagoAlquiler
+      summary: Solicita el cobro asíncrono de un alquiler reservado con tarjeta de prueba y cupón opcional
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SolicitudPagoInput"
+            example:
+              tarjeta: "4242424242424242"
+              cupon: BIENVENIDA
+      responses:
+        "202":
+          description: Solicitud de pago encolada para procesamiento asíncrono
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolicitudPago"
+              example:
+                id: 1
+                alquiler_id: 1
+                clave: "alq-1-1733540000"
+                monto: 15000
+                cupon: BIENVENIDA
+                monto_cobrado: 12000
+                estado: pendiente
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "422":
+          $ref: "#/components/responses/Error422"
+    get:
+      operationId: consultarPagoAlquiler
+      summary: Consulta el estado actual del pago asociado a un alquiler
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Estado de la solicitud de pago
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolicitudPago"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+
+  /ia/recomendar:
+    post:
+      operationId: recomendarEquiposIA
+      summary: Genera una recomendación de equipos del catálogo mediante IA según el evento y presupuesto
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PeticionRecomendacion"
+            example:
+              tipo_evento: Conferencia
+              asistentes: 80
+              dias: 2
+              presupuesto: 400
+              descripcion: Necesito sonido y proyección
+      responses:
+        "200":
+          description: Recomendación estructurada de equipos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaRecomendacion"
+              example:
+                resumen: Selección ideal para conferencia de 80 personas
+                equipos:
+                  - equipo_id: 1
+                    nombre: Sistema de Sonido Line Array
+                    cantidad: 1
+                    tarifa_diaria: 120.0
+                    subtotal: 240.0
+                total_estimado: 240.0
+                consejo: Reservar con 24 horas de anticipación para pruebas de audio.
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "503":
+          $ref: "#/components/responses/Error503"
+
+  /graphql:
+    post:
+      operationId: consultarReportesGraphQL
+      summary: Ejecuta consultas GraphQL de reportes agregados (exclusivo rol Operario, profundidad máxima 5)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query:
+                  type: string
+            example:
+              query: "{ reporteIngresos { estado cantidad totalRecaudado } }"
+      responses:
+        "200":
+          description: Resultado de la consulta GraphQL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+              example:
+                data:
+                  reporteIngresos:
+                    - estado: Pagado
+                      cantidad: 3
+                      totalRecaudado: 450.0
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+
+  /mcp:
+    post:
+      operationId: ejecutarServidorMCP
+      summary: Endpoint Streamable HTTP del servidor Model Context Protocol (JSON-RPC 2.0)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, method]
+              properties:
+                jsonrpc:
+                  type: string
+                id:
+                  type: integer
+                method:
+                  type: string
+                params:
+                  type: object
+            example:
+              jsonrpc: "2.0"
+              id: 1
+              method: tools/list
+      responses:
+        "200":
+          description: Respuesta JSON-RPC 2.0 del servidor MCP
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jsonrpc:
+                    type: string
+                  id:
+                    type: integer
+                  result:
+                    type: object
+              example:
+                jsonrpc: "2.0"
+                id: 1
+                result:
+                  tools: []
+        "401":
+          $ref: "#/components/responses/Error401"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -134,6 +372,7 @@ components:
       enum:
         - Cotizacion
         - Reservado
+        - Pagado
         - En Curso
         - Finalizado
         - Cancelado
@@ -173,29 +412,71 @@ components:
         total:
           type: number
           format: double
-    Evento:
-      description: "Entidad de eventos para alquileres (plan)"
+    SolicitudPagoInput:
       type: object
+      required: [tarjeta]
       properties:
-        id:
-          type: integer
-        nombre:
+        tarjeta:
           type: string
-    Equipo:
-      description: "Catálogo general de equipos (plan)"
-      type: object
-      properties:
-        id:
-          type: integer
-        nombre:
+        cupon:
           type: string
-    Unidad:
-      description: "Inventario físico de cada equipo (plan)"
+    SolicitudPago:
       type: object
+      required: [id, alquiler_id, clave, monto, estado]
       properties:
         id:
           type: integer
-        numero_serie:
+        alquiler_id:
+          type: integer
+        clave:
+          type: string
+        monto:
+          type: integer
+        cupon:
+          type: string
+        monto_cobrado:
+          type: integer
+        estado:
+          type: string
+          enum: [pendiente, aprobado, rechazado]
+        motivo:
+          type: string
+    PeticionRecomendacion:
+      type: object
+      properties:
+        tipo_evento:
+          type: string
+        asistentes:
+          type: integer
+        dias:
+          type: integer
+        presupuesto:
+          type: number
+        descripcion:
+          type: string
+    RespuestaRecomendacion:
+      type: object
+      properties:
+        resumen:
+          type: string
+        equipos:
+          type: array
+          items:
+            type: object
+            properties:
+              equipo_id:
+                type: integer
+              nombre:
+                type: string
+              cantidad:
+                type: integer
+              tarifa_diaria:
+                type: number
+              subtotal:
+                type: number
+        total_estimado:
+          type: number
+        consejo:
           type: string
     Error:
       type: object
@@ -228,8 +509,26 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    Error409:
+      description: Conflicto con el estado actual del recurso o pago en curso
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     Error422:
       description: Regla de negocio violada
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error429:
+      description: Límite de peticiones excedido
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error503:
+      description: Servicio externo temporalmente no disponible
       content:
         application/json:
           schema:
