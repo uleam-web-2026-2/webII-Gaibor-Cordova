@@ -48,3 +48,34 @@ func (p *PagosGorm) ResolverSolicitud(clave, estado string, montoCobrado int, mo
 		})
 	return res.RowsAffected > 0, res.Error
 }
+
+func (p *PagosGorm) RegistrarPagoLocal(s *alquileres.SolicitudPago) error {
+	return p.DB.Create(s).Error
+}
+
+func (p *PagosGorm) ConfirmarSolicitud(alquilerID uint, comprobante string, montoCobrado int) (*alquileres.SolicitudPago, error) {
+	var sol alquileres.SolicitudPago
+	if err := p.DB.Where("alquiler_id = ? AND estado = ?", alquilerID, alquileres.PagoPorConfirmar).
+		Order("id desc").First(&sol).Error; err != nil {
+		return nil, err
+	}
+	sol.Estado = alquileres.PagoAprobado
+	sol.Comprobante = comprobante
+	sol.MontoCobrado = montoCobrado
+	if err := p.DB.Save(&sol).Error; err != nil {
+		return nil, err
+	}
+	return &sol, nil
+}
+
+func (p *PagosGorm) MarcarVencido(id uint) error {
+	return p.DB.Model(&alquileres.SolicitudPago{}).
+		Where("id = ? AND estado = ?", id, alquileres.PagoPorConfirmar).
+		Update("estado", alquileres.PagoVencido).Error
+}
+
+func (p *PagosGorm) AnularPorConfirmar(alquilerID uint) error {
+	return p.DB.Model(&alquileres.SolicitudPago{}).
+		Where("alquiler_id = ? AND estado = ?", alquilerID, alquileres.PagoPorConfirmar).
+		Update("estado", alquileres.PagoAnulado).Error
+}

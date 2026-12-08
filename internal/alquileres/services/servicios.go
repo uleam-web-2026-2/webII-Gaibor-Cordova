@@ -29,10 +29,22 @@ type AlquilerServicio struct {
 	repo   repositorio.AlquilerRepository
 	avisos Avisador
 	pagos  RepositorioPagos
+	ahora  func() time.Time
 }
 
 func NuevoServicio(repo repositorio.AlquilerRepository) *AlquilerServicio {
-	return &AlquilerServicio{repo: repo}
+	return &AlquilerServicio{repo: repo, ahora: time.Now}
+}
+
+func (s *AlquilerServicio) ConReloj(fn func() time.Time) {
+	s.ahora = fn
+}
+
+func (s *AlquilerServicio) now() time.Time {
+	if s.ahora != nil {
+		return s.ahora()
+	}
+	return time.Now()
 }
 
 func (s *AlquilerServicio) AvisarCon(a Avisador) {
@@ -46,7 +58,7 @@ func (s *AlquilerServicio) ObtenerTodos() ([]alquileres.Alquiler, error) {
 func (s *AlquilerServicio) Crear(alquiler *alquileres.Alquiler) error {
 	// Lógica de negocio centralizada en el servicio
 	alquiler.Estado = "Cotizacion"
-	alquiler.FechaInicio = time.Now()
+	alquiler.FechaInicio = s.now()
 
 	if err := s.repo.Crear(alquiler); err != nil {
 		return err
@@ -86,6 +98,11 @@ func (s *AlquilerServicio) CambiarEstado(id int, nuevoEstado string) (*alquilere
 		return nil, errors.New("error_db")
 	}
 
+	// Criterio 9: si se cancela el alquiler, se anula cualquier pago por confirmar
+	if nuevoEstado == "Cancelado" && s.pagos != nil {
+		_ = s.pagos.AnularPorConfirmar(t.ID)
+	}
+
 	// Después de guardar: no se avisa de algo que no quedó en la base.
 	// Se le avisa solo al dueño del alquiler.
 	if s.avisos != nil {
@@ -98,4 +115,3 @@ func (s *AlquilerServicio) CambiarEstado(id int, nuevoEstado string) (*alquilere
 
 	return t, nil
 }
-

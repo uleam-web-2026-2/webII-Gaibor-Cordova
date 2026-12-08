@@ -38,6 +38,10 @@
 - **Qué elegimos:** Exponer `mis_alquileres`, `ver_alquiler` y `cambiar_estado_alquiler` sobre el endpoint `/mcp` reutilizando la sesión y los servicios de negocio.
 - **Qué descartamos:** Exponer herramientas de borrado definitivo (`DELETE`) o procesamiento de pagos con tarjeta.
 - **Por qué:** Evita acciones destructivas irreversibles o exposición de datos financieros mediante lenguaje natural, manteniendo exactamente los mismos permisos por rol de la API.
+## Decisión: Pagos locales (DeUna y efectivo) dentro de la API principal
+- **Contexto:** Se requería soportar pagos por DeUna (24 h, con comprobante) y efectivo (2 h, sin comprobante) confirmados por operario, sin modificar el microservicio `pagos/`.
+- **Decisión:** Extender `SolicitudPago` con `medio_pago`, `referencia`, `comprobante` y `vence_en`, gestionando la lógica en `AlquilerServicio` con reloj inyectable (`ConReloj`) para probar vencimientos de 2 h y 24 h sin esperas reales.
+- **Consecuencia:** El microservicio de tarjeta permanece intacto y todas las reglas de negocio se validan con pruebas unitarias rápidas en memoria.
 
 ## Semana 13 — reto: lo nuevo, al negocio
 

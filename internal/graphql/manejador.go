@@ -72,16 +72,19 @@ func (m *Manejador) Atender(w http.ResponseWriter, r *http.Request) {
 	if strings.Contains(req.Query, "reporteIngresos") {
 		type filaIngreso struct {
 			Estado         string  `json:"estado"`
+			MedioPago      string  `json:"medioPago"`
 			Cantidad       int     `json:"cantidad"`
 			TotalRecaudado float64 `json:"totalRecaudado"`
 		}
 		var filas []filaIngreso
 		_ = m.DB.Raw(`
-			SELECT estado,
-			       COUNT(*)::int AS cantidad,
-			       COALESCE(SUM(total), 0)::float8 AS total_recaudado
-			FROM alquilers
-			GROUP BY estado
+			SELECT a.estado,
+			       COALESCE(sp.medio_pago, 'sin_pago') AS medio_pago,
+			       COUNT(DISTINCT a.id)::int AS cantidad,
+			       COALESCE(SUM(a.total), 0)::float8 AS total_recaudado
+			FROM alquilers a
+			LEFT JOIN solicitud_pagos sp ON sp.alquiler_id = a.id AND sp.estado = 'aprobado'
+			GROUP BY a.estado, COALESCE(sp.medio_pago, 'sin_pago')
 		`).Scan(&filas).Error
 		data["reporteIngresos"] = filas
 	}

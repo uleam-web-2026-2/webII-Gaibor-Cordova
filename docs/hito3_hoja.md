@@ -78,3 +78,14 @@ Pareja: Henry German Cordova Pincay y Amaro Jair Gaibor Alcivar | Producto: Equi
       totalRecaudado
     }
   }
+## Cambio del cliente — Pagos DeUna, Efectivo y Cancelaciones
+
+Implementación de los criterios 1 al 9 sin modificar el microservicio `pagos/` ni alterar pruebas existentes:
+
+- **Criterios 1–6 (DeUna):** `POST /alquileres/{id}/pago/deuna` con referencia única y vencimiento a 24 h; confirmación exclusiva por rol operario en `POST /alquileres/{id}/pago/confirmar` exigiendo número de comprobante.
+- **Criterio 7 (GraphQL):** `reporteIngresos` distingue el `medioPago` (`tarjeta`, `deuna`, `efectivo`).
+- **Criterio 8 (Efectivo):** `POST /alquileres/{id}/pago/efectivo` con vencimiento a 2 h y confirmación por operario sin comprobante.
+- **Criterio 9 (Cancelación):** Al pasar un alquiler a `Cancelado`, se anula automáticamente cualquier pago `por_confirmar` y se responde `409 Conflict` si se intenta confirmar después.
+- **Contrato y artefactos:** `docs/openapi.yaml` actualizado, `docs/hito3/prediccion.md` (commit inicial) y `docs/hito3/listos-8-9.md` (corte intermedio).
+- **Pruebas unitarias nuevas (`cambio_cliente_test.go`):** `TestCriterio2`, `TestCriterio4`, `TestCriterio5`, `TestCriterio8` y `TestCriterio9` en verde.
+https://github.com/uleam-web-2026-2/webII-Gaibor-Cordova/pull/1
