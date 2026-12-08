@@ -38,7 +38,7 @@ func (h *Handler) PagarAlquiler(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, services.ErrNoEsSuyo):
 			responderError(w, http.StatusForbidden, "no puedes pagar un alquiler ajeno")
-		case errors.Is(err, services.ErrPagoEnCurso):
+		case errors.Is(err, services.ErrPagoEnCurso), errors.Is(err, services.ErrYaPagado):
 			responderError(w, http.StatusConflict, "este alquiler ya tiene un pago pendiente o aprobado")
 		case err.Error() == "no_encontrado":
 			responderError(w, http.StatusNotFound, "no existe el alquiler")
@@ -52,6 +52,78 @@ func (h *Handler) PagarAlquiler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(sol)
+}
+
+func (h *Handler) PagarEnEfectivoAlquiler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil || id <= 0 {
+		errorDatosInvalidos(w, "el id debe ser un número entero positivo")
+		return
+	}
+
+	s, _ := sesion.De(r)
+	esAdmin := s.Rol == sesion.RolOperario
+
+	sol, err := h.servicio.PagarEnEfectivo(uint(id), s.UsuarioID, esAdmin)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrNoEsSuyo):
+			responderError(w, http.StatusForbidden, "no puedes pagar un alquiler ajeno")
+		case errors.Is(err, services.ErrPagoEnCurso), errors.Is(err, services.ErrYaPagado):
+			responderError(w, http.StatusConflict, "este alquiler ya tiene un pago activo o aprobado")
+		case err.Error() == "no_encontrado":
+			responderError(w, http.StatusNotFound, "no existe el alquiler")
+		case err.Error() == "transicion_invalida":
+			responderError(w, http.StatusUnprocessableEntity, "el estado actual del alquiler no permite pagar")
+		default:
+			errorServidor(w, "error al registrar el pago en efectivo")
+		}
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(sol)
+}
+
+func (h *Handler) ConfirmarPagoAlquiler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil || id <= 0 {
+		errorDatosInvalidos(w, "el id debe ser un número entero positivo")
+		return
+	}
+
+	var pedido struct {
+		Comprobante string `json:"comprobante"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&pedido)
+
+	s, _ := sesion.De(r)
+	esAdmin := s.Rol == sesion.RolOperario
+
+	sol, err := h.servicio.ConfirmarPago(uint(id), esAdmin, pedido.Comprobante)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrSinPermiso):
+			responderError(w, http.StatusForbidden, "solo el rol del negocio puede confirmar pagos")
+		case errors.Is(err, services.ErrPagoAnulado):
+			responderError(w, http.StatusConflict, "el pago fue anulado porque el alquiler fue cancelado")
+		case errors.Is(err, services.ErrPagoVencido):
+			responderError(w, http.StatusConflict, "el pago venció y ya no puede confirmarse")
+		case errors.Is(err, services.ErrYaPagado):
+			responderError(w, http.StatusConflict, "este alquiler ya fue pagado")
+		case errors.Is(err, services.ErrSinPagos), err.Error() == "no_encontrado":
+			responderError(w, http.StatusNotFound, "no se encontró un pago por confirmar")
+		case err.Error() == "transicion_invalida":
+			responderError(w, http.StatusUnprocessableEntity, "el pago no está pendiente de confirmación")
+		default:
+			errorServidor(w, "error al confirmar el pago")
+		}
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(sol)
 }
 
@@ -85,6 +157,8 @@ func (h *Handler) VerPagoAlquiler(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RutasDePago(r chi.Router, tokens *sesion.Tokens) {
 	conSesion := r.With(tokens.Autenticar)
 	conSesion.Post("/alquileres/{id}/pago", h.PagarAlquiler)
+	conSesion.Post("/alquileres/{id}/pago/efectivo", h.PagarEnEfectivoAlquiler)
+	conSesion.Post("/alquileres/{id}/pago/confirmar", h.ConfirmarPagoAlquiler)
 	conSesion.Get("/alquileres/{id}/pago", h.VerPagoAlquiler)
 }
 
