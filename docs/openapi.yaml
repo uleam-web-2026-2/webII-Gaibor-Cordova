@@ -191,7 +191,7 @@ paths:
               example:
                 id: 1
                 alquiler_id: 1
-                clave: "alq-1-1733540000"
+                medio_pago: tarjeta
                 monto: 15000
                 cupon: BIENVENIDA
                 monto_cobrado: 12000
@@ -226,6 +226,119 @@ paths:
           $ref: "#/components/responses/Error403"
         "404":
           $ref: "#/components/responses/Error404"
+
+  /alquileres/{id}/pago/efectivo:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID numérico positivo del alquiler
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: pagarAlquilerEfectivo
+      summary: Registra un pago en efectivo en el local (vence en 2 horas)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Pago en efectivo registrado por confirmar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolicitudPago"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "422":
+          $ref: "#/components/responses/Error422"
+
+  /alquileres/{id}/pago/deuna:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID numérico positivo del alquiler
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: pagarAlquilerDeUna
+      summary: Registra un pago con DeUna con referencia única (vence en 24 horas)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Pago DeUna registrado por confirmar con referencia única
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolicitudPago"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "422":
+          $ref: "#/components/responses/Error422"
+
+  /alquileres/{id}/pago/confirmar:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID numérico positivo del alquiler
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      operationId: confirmarPagoAlquiler
+      summary: Confirma un pago DeUna (con comprobante) o en efectivo (sin comprobante), exclusivo rol Operario
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comprobante:
+                  type: string
+            example:
+              comprobante: "COMP-98765"
+      responses:
+        "200":
+          description: Pago confirmado y alquiler marcado como Pagado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolicitudPago"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "422":
+          $ref: "#/components/responses/Error422"
 
   /ia/recomendar:
     post:
@@ -288,7 +401,7 @@ paths:
                 query:
                   type: string
             example:
-              query: "{ reporteIngresos { estado cantidad totalRecaudado } }"
+              query: "{ reporteIngresos { estado medioPago cantidad totalRecaudado } }"
       responses:
         "200":
           description: Resultado de la consulta GraphQL
@@ -303,6 +416,7 @@ paths:
                 data:
                   reporteIngresos:
                     - estado: Pagado
+                      medioPago: deuna
                       cantidad: 3
                       totalRecaudado: 450.0
         "400":
@@ -422,14 +536,22 @@ components:
           type: string
     SolicitudPago:
       type: object
-      required: [id, alquiler_id, clave, monto, estado]
+      required: [id, alquiler_id, monto, estado]
       properties:
         id:
           type: integer
         alquiler_id:
           type: integer
-        clave:
+        medio_pago:
           type: string
+          enum: [tarjeta, efectivo, deuna]
+        referencia:
+          type: string
+        comprobante:
+          type: string
+        vence_en:
+          type: string
+          format: date-time
         monto:
           type: integer
         cupon:
@@ -438,7 +560,7 @@ components:
           type: integer
         estado:
           type: string
-          enum: [pendiente, aprobado, rechazado]
+          enum: [pendiente, por_confirmar, aprobado, rechazado, anulado, vencido]
         motivo:
           type: string
     PeticionRecomendacion:

@@ -91,6 +91,7 @@ const (
 
 	MedioTarjeta  = "tarjeta"
 	MedioEfectivo = "efectivo"
+	MedioDeUna    = "deuna"
 )
 
 // PedidoCobro es el mensaje que la API deja en la cola para el microservicio pagos

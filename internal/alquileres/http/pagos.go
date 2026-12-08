@@ -87,6 +87,38 @@ func (h *Handler) PagarEnEfectivoAlquiler(w http.ResponseWriter, r *http.Request
 	_ = json.NewEncoder(w).Encode(sol)
 }
 
+func (h *Handler) PagarConDeUnaAlquiler(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil || id <= 0 {
+		errorDatosInvalidos(w, "el id debe ser un número entero positivo")
+		return
+	}
+
+	s, _ := sesion.De(r)
+	esAdmin := s.Rol == sesion.RolOperario
+
+	sol, err := h.servicio.PagarConDeUna(uint(id), s.UsuarioID, esAdmin)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrNoEsSuyo):
+			responderError(w, http.StatusForbidden, "no puedes pagar un alquiler ajeno")
+		case errors.Is(err, services.ErrPagoEnCurso), errors.Is(err, services.ErrYaPagado):
+			responderError(w, http.StatusConflict, "este alquiler ya tiene un pago activo o aprobado")
+		case err.Error() == "no_encontrado":
+			responderError(w, http.StatusNotFound, "no existe el alquiler")
+		case err.Error() == "transicion_invalida":
+			responderError(w, http.StatusUnprocessableEntity, "el estado actual del alquiler no permite pagar")
+		default:
+			errorServidor(w, "error al registrar el pago con DeUna")
+		}
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(sol)
+}
+
 func (h *Handler) ConfirmarPagoAlquiler(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil || id <= 0 {
@@ -119,6 +151,8 @@ func (h *Handler) ConfirmarPagoAlquiler(w http.ResponseWriter, r *http.Request) 
 			responderError(w, http.StatusUnprocessableEntity, "el pago no está pendiente de confirmación")
 		default:
 			errorServidor(w, "error al confirmar el pago")
+		case errors.Is(err, services.ErrComprobanteRequerido):
+			errorDatosInvalidos(w, "para confirmar un pago DeUna se requiere el número de comprobante")
 		}
 		return
 	}
@@ -160,6 +194,7 @@ func (h *Handler) RutasDePago(r chi.Router, tokens *sesion.Tokens) {
 	conSesion.Post("/alquileres/{id}/pago/efectivo", h.PagarEnEfectivoAlquiler)
 	conSesion.Post("/alquileres/{id}/pago/confirmar", h.ConfirmarPagoAlquiler)
 	conSesion.Get("/alquileres/{id}/pago", h.VerPagoAlquiler)
+	conSesion.Post("/alquileres/{id}/pago/deuna", h.PagarConDeUnaAlquiler)
 }
 
 // AtenderCobros es la puerta de entrada desde la cola para cobro_resuelto

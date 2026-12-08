@@ -24,6 +24,7 @@ const (
 
 	MedioTarjeta  = alquileres.MedioTarjeta
 	MedioEfectivo = alquileres.MedioEfectivo
+	MedioDeUna = alquileres.MedioDeUna
 )
 
 type PedidoCobro = alquileres.PedidoCobro
@@ -37,6 +38,7 @@ var (
 	ErrPagoAnulado = errors.New("pago_anulado")
 	ErrPagoVencido = errors.New("pago_vencido")
 	ErrYaPagado    = errors.New("ya_pagado")
+	ErrComprobanteRequerido = errors.New("comprobante_requerido")
 )
 
 type RepositorioPagos interface {
@@ -163,6 +165,44 @@ func (s *AlquilerServicio) PagarEnEfectivo(alquilerID uint, usuarioID uint, esAd
 	return sol, nil
 }
 
+// PagarConDeUna registra un pago con DeUna (referencia única, vence en 24 horas)
+func (s *AlquilerServicio) PagarConDeUna(alquilerID uint, usuarioID uint, esAdmin bool) (*alquileres.SolicitudPago, error) {
+	alq, err := s.repo.ObtenerPorID(int(alquilerID))
+	if err != nil {
+		return nil, errors.New("no_encontrado")
+	}
+
+	if !esAdmin && alq.UsuarioID != usuarioID {
+		return nil, ErrNoEsSuyo
+	}
+
+	if err := s.validarDisponibleParaPagar(alq); err != nil {
+		return nil, err
+	}
+
+	montoCentavos := int(math.Round(alq.Total * 100))
+	if montoCentavos <= 0 {
+		montoCentavos = 1000
+	}
+
+	vence := s.now().Add(24 * time.Hour)
+	clave := rand.Text()
+	sol := &alquileres.SolicitudPago{
+		AlquilerID: alquilerID,
+		Clave:      clave,
+		MedioPago:  MedioDeUna,
+		Referencia: "DEUNA-" + clave[:8],
+		VenceEn:    &vence,
+		Monto:      montoCentavos,
+		Estado:     PagoPorConfirmar,
+	}
+
+	if err := s.pagos.RegistrarPagoLocal(sol); err != nil {
+		return nil, err
+	}
+	return sol, nil
+}
+
 // ConfirmarPago permite al rol del negocio confirmar un pago por confirmar
 func (s *AlquilerServicio) ConfirmarPago(alquilerID uint, esAdmin bool, comprobante string) (*alquileres.SolicitudPago, error) {
 	if !esAdmin {
@@ -192,6 +232,10 @@ func (s *AlquilerServicio) ConfirmarPago(alquilerID uint, esAdmin bool, comproba
 	if ultimo.VenceEn != nil && s.now().After(*ultimo.VenceEn) {
 		_ = s.pagos.MarcarVencido(ultimo.ID)
 		return nil, ErrPagoVencido
+	}
+	
+	if ultimo.MedioPago == MedioDeUna && strings.TrimSpace(comprobante) == "" {
+		return nil, ErrComprobanteRequerido
 	}
 
 	confirmado, err := s.pagos.ConfirmarSolicitud(alquilerID, strings.TrimSpace(comprobante), ultimo.Monto)

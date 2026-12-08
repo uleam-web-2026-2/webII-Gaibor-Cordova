@@ -167,3 +167,92 @@ func TestCriterio9_CancelarAlquilerAnulaPagoPorConfirmar(t *testing.T) {
 		t.Fatalf("el alquiler debía seguir Cancelado, obtuvo %s", alq.Estado)
 	}
 }
+func TestCriterio2_SoloOperarioConfirmaDeUnaConComprobante(t *testing.T) {
+	alq := &alquileres.Alquiler{UsuarioID: 2, Estado: "Reservado", Total: 150}
+	alq.ID = 20
+	srv := NuevoServicio(&repoAlquileresMem{datos: map[int]*alquileres.Alquiler{20: alq}})
+	srv.CobrarCon(&repoPagosMem{})
+
+	sol, err := srv.PagarConDeUna(20, 2, false)
+	if err != nil {
+		t.Fatalf("error iniciando DeUna: %v", err)
+	}
+	if sol.MedioPago != MedioDeUna || sol.Estado != PagoPorConfirmar || sol.Referencia == "" {
+		t.Fatalf("esperaba deuna/por_confirmar con referencia, obtuvo %+v", sol)
+	}
+
+	// Rol cliente intenta confirmar -> 403 (ErrSinPermiso)
+	if _, err := srv.ConfirmarPago(20, false, "COMP-001"); !errors.Is(err, ErrSinPermiso) {
+		t.Fatalf("cliente no debía poder confirmar, obtuvo %v", err)
+	}
+
+	// Operario sin comprobante -> ErrComprobanteRequerido
+	if _, err := srv.ConfirmarPago(20, true, ""); !errors.Is(err, ErrComprobanteRequerido) {
+		t.Fatalf("DeUna debía exigir comprobante, obtuvo %v", err)
+	}
+
+	// Operario con comprobante -> éxito y alquiler Pagado
+	confirmado, err := srv.ConfirmarPago(20, true, "COMP-98765")
+	if err != nil {
+		t.Fatalf("operario debía poder confirmar con comprobante: %v", err)
+	}
+	if confirmado.Comprobante != "COMP-98765" || alq.Estado != EstadoPagado {
+		t.Fatalf("esperaba comprobante guardado y estado Pagado, obtuvo %s / %s", confirmado.Comprobante, alq.Estado)
+	}
+}
+
+func TestCriterio4_AlquilerPagadoNoSeVuelveAPagar(t *testing.T) {
+	alq := &alquileres.Alquiler{UsuarioID: 2, Estado: "Reservado", Total: 200}
+	alq.ID = 21
+	srv := NuevoServicio(&repoAlquileresMem{datos: map[int]*alquileres.Alquiler{21: alq}})
+	srv.CobrarCon(&repoPagosMem{})
+
+	if _, err := srv.PagarConDeUna(21, 2, false); err != nil {
+		t.Fatalf("error iniciando DeUna: %v", err)
+	}
+	if _, err := srv.ConfirmarPago(21, true, "COMP-444"); err != nil {
+		t.Fatalf("error confirmando DeUna: %v", err)
+	}
+
+	// No se puede volver a pagar con DeUna, efectivo ni tarjeta
+	if _, err := srv.PagarConDeUna(21, 2, false); !errors.Is(err, ErrYaPagado) {
+		t.Fatalf("esperaba ErrYaPagado con DeUna, obtuvo %v", err)
+	}
+	if _, err := srv.PagarEnEfectivo(21, 2, false); !errors.Is(err, ErrYaPagado) {
+		t.Fatalf("esperaba ErrYaPagado con efectivo, obtuvo %v", err)
+	}
+	if _, err := srv.Pagar(21, 2, false, "4242 4242 4242 4242", ""); !errors.Is(err, ErrYaPagado) {
+		t.Fatalf("esperaba ErrYaPagado con tarjeta, obtuvo %v", err)
+	}
+}
+
+func TestCriterio5_PagoDeUnaSeVenceEn24HorasYQuedaLibre(t *testing.T) {
+	base := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	reloj := base
+
+	alq := &alquileres.Alquiler{UsuarioID: 2, Estado: "Reservado", Total: 95}
+	alq.ID = 22
+	srv := NuevoServicio(&repoAlquileresMem{datos: map[int]*alquileres.Alquiler{22: alq}})
+	srv.ConReloj(func() time.Time { return reloj })
+	srv.CobrarCon(&repoPagosMem{})
+
+	if _, err := srv.PagarConDeUna(22, 2, false); err != nil {
+		t.Fatalf("error iniciando DeUna: %v", err)
+	}
+
+	// Avanzamos el reloj 24 horas y 1 minuto sin esperar en tiempo real
+	reloj = base.Add(24*time.Hour + time.Minute)
+
+	if _, err := srv.ConfirmarPago(22, true, "COMP-TARDE"); !errors.Is(err, ErrPagoVencido) {
+		t.Fatalf("esperaba ErrPagoVencido tras 24 horas, obtuvo %v", err)
+	}
+
+	// Tras vencer, queda libre para pagarse otra vez (DeUna o tarjeta)
+	nuevo, err := srv.PagarConDeUna(22, 2, false)
+	if err != nil {
+		t.Fatalf("debía permitir pagar de nuevo tras vencer: %v", err)
+	}
+	if nuevo.Estado != PagoPorConfirmar {
+		t.Fatalf("esperaba nuevo pago por_confirmar, obtuvo %s", nuevo.Estado)
+	}
+}
