@@ -88,3 +88,4 @@ Implementación de los criterios 1 al 9 sin modificar el microservicio `pagos/` 
 - **Criterio 9 (Cancelación):** Al pasar un alquiler a `Cancelado`, se anula automáticamente cualquier pago `por_confirmar` y se responde `409 Conflict` si se intenta confirmar después.
 - **Contrato y artefactos:** `docs/openapi.yaml` actualizado, `docs/hito3/prediccion.md` (commit inicial) y `docs/hito3/listos-8-9.md` (corte intermedio).
 - **Pruebas unitarias nuevas (`cambio_cliente_test.go`):** `TestCriterio2`, `TestCriterio4`, `TestCriterio5`, `TestCriterio8` y `TestCriterio9` en verde.
+https://github.com/uleam-web-2026-2/webII-Gaibor-Cordova/pull/1
